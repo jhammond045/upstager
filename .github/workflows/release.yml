@@ -1,0 +1,81 @@
+name: Release
+
+# Push a tag like v0.2.0 to build and publish a release. Or run it by hand from the Actions tab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.2.0 (tag v<version> is created)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            v="${{ github.event.inputs.version }}"
+          else
+            v="${GITHUB_REF_NAME}"
+          fi
+          v="${v#v}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if [[ "$v" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Build and package
+        run: scripts/package.sh "${{ steps.version.outputs.version }}"
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Upstager-${{ steps.version.outputs.version }}
+          path: dist/*
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          cat > notes.md <<NOTES
+          ## Install
+
+          Download **Upstager-${VERSION}.dmg** (or the .zip), then drag Upstager to Applications. It runs on macOS 14 or later, on Apple silicon and Intel.
+
+          Upstager isn't signed with an Apple Developer ID yet, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and click **Open Anyway**. Or run:
+
+          \`\`\`
+          xattr -dr com.apple.quarantine /Applications/Upstager.app
+          \`\`\`
+
+          After an update, macOS may ask for Screen Recording permission again.
+
+          Checksums are in SHA256SUMS.txt.
+          NOTES
+          flags=(--title "Upstager ${VERSION}" --notes-file notes.md --generate-notes)
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Upstager-*.zip dist/Upstager-*.dmg dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/Upstager-*.zip dist/Upstager-*.dmg dist/SHA256SUMS.txt --target "$GITHUB_SHA" "${flags[@]}"
+          fi

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="320" viewBox="0 0 1200 320">
+  <title>Upstager</title>
+  <g transform="scale(.3125)">
+    <defs>
+      <rect id="plate" x="100" y="100" width="824" height="824" rx="185"/>
+      <clipPath id="mask"><use xlink:href="#plate"/></clipPath>
+      <radialGradient id="velvet" cx=".5" cy=".61" r=".69">
+        <stop stop-color="#B5102D"/>
+        <stop offset=".65" stop-color="#720819"/>
+        <stop offset="1" stop-color="#400510"/>
+      </radialGradient>
+      <linearGradient id="silk" x2="1" y2=".15">
+        <stop stop-color="#8C0C21"/>
+        <stop offset=".46" stop-color="#C11836"/>
+        <stop offset="1" stop-color="#780919"/>
+      </linearGradient>
+      <linearGradient id="light" x2="0" y2="1">
+        <stop stop-color="#FFFBE5"/>
+        <stop offset=".44" stop-color="#FFF0B8"/>
+        <stop offset="1" stop-color="#FFD17D"/>
+      </linearGradient>
+      <linearGradient id="cross" x2="0" y2="1">
+        <stop stop-color="#FFFFE8"/>
+        <stop offset="1" stop-color="#FFF5B2"/>
+      </linearGradient>
+      <linearGradient id="wood" x2="0" y2="1">
+        <stop stop-color="#661B12"/>
+        <stop offset=".65" stop-color="#A53716"/>
+        <stop offset="1" stop-color="#631312"/>
+      </linearGradient>
+      <radialGradient id="pool" cx=".5" cy=".48" r=".61">
+        <stop stop-color="#FFCA61"/>
+        <stop offset=".46" stop-color="#FF9737"/>
+        <stop offset="1" stop-color="#B54419"/>
+      </radialGradient>
+      <linearGradient id="apron" x2="0" y2="1">
+        <stop stop-color="#741620"/>
+        <stop offset=".56" stop-color="#390A16"/>
+        <stop offset="1" stop-color="#510D19"/>
+      </linearGradient>
+      <radialGradient id="halo">
+        <stop stop-color="#FFFFBF"/>
+        <stop offset=".31" stop-color="#FFBC44"/>
+        <stop offset=".56" stop-color="#FF7828" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#FF4910" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="rim" x2="0" y2="1">
+        <stop stop-color="#FFFFFF" stop-opacity=".24"/>
+        <stop offset=".48" stop-color="#FFFFFF" stop-opacity=".04"/>
+        <stop offset="1" stop-color="#FC6D47" stop-opacity=".25"/>
+      </linearGradient>
+      <g id="wing">
+        <path fill="url(#silk)" d="M100 86H244Q210 323 121 450Q166 558 186 709L100 730Z"/>
+        <path fill="#590513" opacity=".65" d="M199 99Q168 337 110 450Q150 558 158 719L100 733V100Z"/>
+        <path fill="url(#silk)" d="M100 100H159Q148 319 100 450Q132 583 137 737L100 741Z"/>
+        <path fill="#E23142" opacity=".62" d="M99 447L124 441L126 459L99 464Z"/>
+      </g>
+      <g id="lamp">
+        <ellipse rx="78" ry="62" fill="url(#halo)"/>
+        <ellipse rx="29" ry="18" cy="-3" fill="#FFE177"/>
+        <ellipse rx="29" ry="14" cy="2" fill="#FFFFF2"/>
+      </g>
+    </defs>
+    <g clip-path="url(#mask)">
+      <rect width="1024" height="1024" fill="url(#velvet)"/>
+      <!-- The lit floor projects beyond the edge of the backdrop. -->
+      <path fill="url(#apron)" d="M100 625H924V924H100Z"/>
+      <path fill="url(#wood)" d="M100 637H924V790Q512 840 100 790Z"/>
+      <path fill="url(#pool)" d="M249 637H775L924 790Q512 840 100 790Z"/>
+      <path fill="none" stroke="#772313" stroke-opacity=".2" stroke-width="3"
+            d="M100 668Q512 664 924 668M100 701Q512 700 924 701M100 741Q512 746 924 741"/>
+      <path fill="none" stroke="#FFCA70" stroke-width="5" d="M100 790Q512 840 924 790"/>
+      <path fill="none" stroke="#EF7852" stroke-opacity=".33" stroke-width="4" d="M100 830Q512 879 924 830"/>
+      <use xlink:href="#wing"/>
+      <use xlink:href="#wing" transform="translate(1024 0) scale(-1 1)"/>
+      <!-- A single outline keeps the diagonal join free of hairlines. -->
+      <path fill="url(#light)" d="M97 99H152L512 461L872 99H927L715 630H309Z"/>
+      <path fill="url(#cross)" d="M512 461L680 630H344Z"/>
+      <use xlink:href="#lamp" x="170" y="798"/>
+      <use xlink:href="#lamp" x="284" y="808"/>
+      <use xlink:href="#lamp" x="398" y="814"/>
+      <use xlink:href="#lamp" x="512" y="816"/>
+      <use xlink:href="#lamp" x="626" y="814"/>
+      <use xlink:href="#lamp" x="740" y="808"/>
+      <use xlink:href="#lamp" x="854" y="798"/>
+      <use xlink:href="#plate" fill="none" stroke="url(#rim)" stroke-width="9"/>
+    </g>
+  </g>
+  <!-- Upstager. Original lettering, with a shared circular counter for p, a and g. -->
+  <g fill="#3A0F1C" fill-rule="evenodd" transform="translate(338 87) scale(.925)">
+    <path id="U" d="M0 0H28V87C28 110 40 122 61 122S94 110 94 87V0H122V88C122 126 99 148 61 148S0 126 0 88Z"/>
+    <path id="p" transform="translate(144 0)" d="M0 38H26V52C33 42 46 35 61 35C90 35 112 59 112 91.5S90 148 61 148C46 148 34 142 27 132V185H0Z
+      M26 91.5C26 111 38 124 55.5 124S85 111 85 91.5S73 59 55.5 59S26 72 26 91.5Z"/>
+    <path id="s" transform="translate(268 0)" d="M1 130L16 113C24 122 36 127 49 127C60 127 66 123 66 116C66 109 58 106 41 102C18 96 6 87 6 69C6 48 23 35 48 35C65 35 80 41 90 52L75 69C67 61 57 56 47 56C37 56 31 60 31 66C31 73 39 76 56 80C80 86 92 95 92 114C92 135 75 148 48 148C28 148 11 141 1 130Z"/>
+    <path id="t" transform="translate(369 0)" d="M0 38H18V8H45V38H74V61H45V107C45 119 50 123 61 123C65 123 70 122 74 120V144C69 146 62 148 54 148C31 148 18 136 18 111V61H0Z"/>
+    <path id="a" transform="translate(455 0)" d="M112 38V145H86V131C79 141 66 148 51 148C22 148 0 124 0 91.5S22 35 51 35C66 35 79 42 86 52V38Z
+      M86 91.5C86 72 74 59 56.5 59S27 72 27 91.5S39 124 56.5 124S86 111 86 91.5Z"/>
+    <path id="g" transform="translate(584 0)" d="M112 38V133C112 168 91 188 54 188C34 188 17 182 5 172L18 152C29 160 40 165 54 165C74 165 85 154 85 135V128C78 138 66 144 51 144C22 144 0 122 0 90C0 58 22 35 51 35C66 35 79 42 86 52V38Z
+      M86 90C86 72 74 59 56.5 59S27 72 27 90S39 121 56.5 121S86 108 86 90Z"/>
+    <path id="e" transform="translate(713 0)" d="M108 100H27C30 116 41 126 59 126C71 126 80 121 88 113L103 129C93 141 78 148 58 148C24 148 0 125 0 92C0 60 23 35 55 35C87 35 109 58 109 91Z
+      M27 81H82C80 66 70 57 55 57C41 57 30 66 27 81Z"/>
+    <path id="r" transform="translate(839 0)" d="M0 38H26V57C33 43 45 35 61 35H66V63C63 62 60 62 57 62C38 62 27 74 27 96V145H0Z"/>
+  </g>
+</svg>

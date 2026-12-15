@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Upstager, small sizes</title>
+  <defs>
+    <clipPath id="plate"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <linearGradient id="velvet" x2="0" y2="1">
+      <stop stop-color="#610419"/>
+      <stop offset="1" stop-color="#A81028"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#FFFFE8"/>
+      <stop offset="1" stop-color="#FFD17D"/>
+    </linearGradient>
+    <radialGradient id="floor" r=".58">
+      <stop stop-color="#FFCA61"/>
+      <stop offset="1" stop-color="#D65419"/>
+    </radialGradient>
+    <g id="lamp">
+      <ellipse rx="58" ry="49" fill="#FF882B" opacity=".46"/>
+      <ellipse rx="44" ry="36" fill="#FFFFE8"/>
+    </g>
+  </defs>
+  <g clip-path="url(#plate)">
+    <rect width="1024" height="1024" fill="#420817"/>
+    <path fill="url(#velvet)" d="M100 100H924V600H100Z"/>
+    <path fill="#C11836" d="M100 100H248L115 440L196 688H100Z M924 100H776L909 440L828 688H924Z"/>
+    <path fill="url(#light)" d="M96 100H172L512 422L852 100H928L728 600H296Z"/>
+    <path fill="#FFFFE8" d="M512 422L700 600H324Z"/>
+    <path fill="url(#floor)" d="M252 615H772L924 742Q512 762 100 742Z"/>
+    <!-- At 16 px these land at 3.5, 6.5, 9.5 and 12.5 on row 12. -->
+    <use xlink:href="#lamp" x="224" y="800"/>
+    <use xlink:href="#lamp" x="416" y="800"/>
+    <use xlink:href="#lamp" x="608" y="800"/>
+    <use xlink:href="#lamp" x="800" y="800"/>
+  </g>
+</svg>

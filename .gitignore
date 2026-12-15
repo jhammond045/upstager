@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+*.app/
+dist/
+.DS_Store
+.stfolder
+.stversions/
+.syncthing.*
+*.tmp
