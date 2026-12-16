@@ -5,13 +5,13 @@
   "description": "Drive the macOS screen-sharing stage: show windows, hide, set cards and looks, see what viewers see.",
   "repository": { "url": "https://github.com/jhammond045/upstager", "source": "github" },
   "websiteUrl": "https://github.com/jhammond045/upstager",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "upstager",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }]
     }

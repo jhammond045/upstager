@@ -412,8 +412,14 @@ final class StageRenderer {
 
 /// Full-screen window on the stage display. If there is no stage display it is an ordinary
 /// window instead, which a call app can share as a single window.
-final class StageWindow: NSWindow {
+final class StageWindow: NSWindow, NSWindowDelegate {
+    /// An ordinary window, because there is no stage display.
+    let isFallback: Bool
+    /// The user closed the fallback window.
+    var onClose: (() -> Void)?
+
     init(view: StageView, screen: NSScreen?, aspect: NSSize) {
+        isFallback = screen == nil
         if let screen {
             super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             setFrame(screen.frame, display: true)
@@ -424,19 +430,27 @@ final class StageWindow: NSWindow {
         } else {
             let width: CGFloat = 960
             let rect = NSRect(x: 120, y: 120, width: width, height: width * aspect.height / aspect.width)
-            super.init(contentRect: rect, styleMask: [.titled, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            super.init(contentRect: rect, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
             title = "Upstager Stage"
             contentAspectRatio = aspect
-            collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            // An ordinary window: it stays on its own Space, so it never covers another app's
+            // full-screen Space, and it can be moved, minimised or closed like any other.
+            collectionBehavior = [.managed, .participatesInCycle, .fullScreenNone]
+            delegate = self
         }
         isReleasedWhenClosed = false
         backgroundColor = .black
         contentView = view
-        orderFrontRegardless()
+        if isFallback { orderFront(nil) } else { orderFrontRegardless() }
     }
 
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
+    override var canBecomeKey: Bool { isFallback }
+    override var canBecomeMain: Bool { isFallback }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        onClose?()
+        return true
+    }
 }
 
 /// Floating presenter-only preview: the stage picture plus a status strip that says

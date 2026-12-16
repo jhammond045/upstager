@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             placeStageWindow(view: view, attempt: 0)
         } else {
             stageNotice = "Stage display unavailable for now: share the “Upstager Stage” window, or wait while Upstager retries."
-            stageWindow = StageWindow(view: view, screen: nil, aspect: presetAspect)
+            stageWindow = makeFallbackWindow(view: view)
             retryStageDisplay()
         }
         refresh()
@@ -189,8 +189,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             log("stage display never appeared as a screen; using a window")
             stageNotice = "Stage display didn't appear: share the “Upstager Stage” window instead."
             stageDisplay = nil
-            stageWindow = StageWindow(view: view, screen: nil, aspect: presetAspect)
+            stageWindow = makeFallbackWindow(view: view)
+            retryStageDisplay()
         }
+    }
+
+    /// The stage as an ordinary window. Closing it turns the stage off.
+    func makeFallbackWindow(view: StageView) -> StageWindow {
+        let window = StageWindow(view: view, screen: nil, aspect: presetAspect)
+        window.onClose = { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.stageOn, self.stageWindow === window else { return }
+                self.stopStage()
+                self.toast.show("Stage Off — turn it back on from the Upstager menu", symbol: "rectangle.on.rectangle.slash")
+            }
+        }
+        return window
     }
 
     func stopStage() {
@@ -221,27 +235,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     var displayRetry: Timer?
 
-    /// Creating the display can fail for a while, e.g. while displays sleep macOS keeps the
-    /// previous run's stage until they wake. Keep trying, and switch over once it works.
+    /// Creating the display can fail for a while, e.g. while displays sleep or the screen is
+    /// locked. Keep trying (every 3 s at first, then every 30 s) for as long as the stage is a
+    /// window, and switch over once it works.
     func retryStageDisplay() {
         guard displayRetry == nil else { return }
-        var attempts = 0
+        var ticks = 0
         displayRetry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                guard let self, self.stageOn, self.stageDisplay == nil, attempts < 200 else {
+                guard let self, self.stageOn, self.stageDisplay == nil else {
                     timer.invalidate()
                     self?.displayRetry = nil
                     return
                 }
-                attempts += 1
-                guard let display = StageDisplay(preset: self.settings.preset) else { return }
-                timer.invalidate()
-                self.displayRetry = nil
-                log("stage display available after \(attempts) retries; leaving the fallback window")
-                self.stopStage()
-                self.startStage(display: display)
+                ticks += 1
+                guard ticks <= 100 || ticks % 10 == 0 else { return }
+                self.tryStageDisplayNow()
             }
         }
+    }
+
+    /// One attempt to move a window stage onto a real stage display. Also tried on wake and
+    /// unlock, when it most often starts working again.
+    func tryStageDisplayNow() {
+        guard stageOn, stageDisplay == nil, stageWindow != nil, !Self.screenIsLocked(),
+              let display = StageDisplay(preset: settings.preset) else { return }
+        displayRetry?.invalidate()
+        displayRetry = nil
+        log("stage display available; leaving the fallback window")
+        stopStage()
+        startStage(display: display)
     }
 
     /// The real displays last seen, to notice monitors being plugged in or out.
@@ -1330,7 +1353,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MainActor.assumeIsolated { self?.lockCurtain = true; self?.refresh() }
         }
         dnc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.lockCurtain = false; self?.reevaluate() }
+            MainActor.assumeIsolated {
+                self?.lockCurtain = false
+                self?.reevaluate()
+                self?.tryStageDisplayNow()
+            }
         }
         let wnc = NSWorkspace.shared.notificationCenter
         wnc.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1342,6 +1369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self else { return }
                 if !Self.screenIsLocked() { self.lockCurtain = false }
                 self.reevaluate()
+                self.tryStageDisplayNow()
             }
         }
         wnc.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in

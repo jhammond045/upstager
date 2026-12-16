@@ -9,7 +9,7 @@
       "name": "upstager",
       "source": "./plugin",
       "description": "MCP tools and a skill for driving Upstager, the macOS screen-sharing stage: put windows on stage, hide, set cards and looks, snapshot what viewers see.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "category": "productivity",
       "keywords": ["macos", "screen-sharing", "presentation", "video-calls", "mcp"]
     }
