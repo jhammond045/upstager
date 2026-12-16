@@ -35,12 +35,24 @@ enum StageMode: Equatable {
 /// Draws the stage picture. One copy fills the stage display; another is in the preview.
 final class StageView: NSView {
     private let root = CALayer()
-    private let content = CALayer()
+    /// Behind the window: a colour, gradient or image (see StageLook).
+    private let backdrop = CAGradientLayer()
+    private let backdropImage = CALayer()
+    private let content = Picture()
     /// The previous picture, on top, faded out once the new window's first frame arrives.
-    private let outgoing = CALayer()
+    private let outgoing = Picture()
+    private var look = StageLook()
+    /// The stage's width in points, so corner radii scale with the preview.
+    private var stageWidth: CGFloat = 1920
     private let card = CALayer()
     private let cardArt = StageArt(beamStrength: 0.16, floor: false)
+    private let cardImage = CALayer()
+    /// Darkens a custom image so the text stays readable.
+    private let cardScrim = CALayer()
     private let cardTitle = CATextLayer()
+    private let cardSubtitle = CATextLayer()
+    private var style = CardStyle()
+    private var currentMode: StageMode = .off
     /// Only the preview, and only when hidden by hand, shows the card translucent, so the
     /// presenter can see what a reveal would show. Every protective curtain is opaque.
     private let isPreview: Bool
@@ -53,20 +65,33 @@ final class StageView: NSView {
         wantsLayer = true
         layerContentsRedrawPolicy = .never
 
-        for l in [content, outgoing] {
-            l.contentsGravity = .resizeAspect
-            root.addSublayer(l)
-        }
-        outgoing.opacity = 0
+        backdropImage.contentsGravity = .resizeAspectFill
+        backdropImage.masksToBounds = true
+        root.addSublayer(backdrop)
+        root.addSublayer(backdropImage)
+        for p in [content, outgoing] { root.addSublayer(p.frame) }
+        outgoing.frame.opacity = 0
 
         card.backgroundColor = NSColor.black.cgColor
         card.addSublayer(cardArt.layer)
+        cardImage.contentsGravity = .resizeAspectFill
+        cardImage.masksToBounds = true
+        card.addSublayer(cardImage)
+        cardScrim.backgroundColor = NSColor(white: 0, alpha: 0.35).cgColor
+        card.addSublayer(cardScrim)
         card.opacity = 0
         cardTitle.alignmentMode = .center
-        cardTitle.foregroundColor = NSColor(white: 0.92, alpha: 1).cgColor
         cardTitle.font = NSFont.systemFont(ofSize: 10, weight: .semibold)
         cardTitle.contentsScale = 2
+        cardTitle.truncationMode = .end
+        cardSubtitle.alignmentMode = .center
+        cardSubtitle.font = NSFont.systemFont(ofSize: 10, weight: .regular)
+        cardSubtitle.contentsScale = 2
+        cardSubtitle.isWrapped = true
+        cardSubtitle.truncationMode = .end
         card.addSublayer(cardTitle)
+        card.addSublayer(cardSubtitle)
+        applyStyleLayers(image: nil)
         root.addSublayer(card)
         layoutLayers()
         setAccessibilityElement(false)
@@ -83,19 +108,149 @@ final class StageView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let b = bounds
-        for l in [content, outgoing, card] { l.frame = b }
+        card.frame = b
+        backdrop.frame = b
+        backdropImage.frame = b
+        layoutPictures()
         cardArt.layout(in: b)
+        cardImage.frame = b
+        cardScrim.frame = b
         // Sized by both dimensions, so narrow (portrait) stages don't overflow.
         let titleSize = max(11, min(b.height * 0.05, b.width * 0.045))
+        let subSize = max(8, titleSize * 0.5)
+        let hasSub = !(cardSubtitle.string as? String ?? "").isEmpty
+        let subHeight = hasSub ? subSize * 2.7 : 0
+        let titleY = b.midY - titleSize * 0.7 + (hasSub ? subHeight / 2 + titleSize * 0.5 : 0)
+        let margin = b.width * 0.08
         cardTitle.fontSize = titleSize
-        cardTitle.frame = CGRect(x: 0, y: b.midY - titleSize * 0.7, width: b.width, height: titleSize * 1.4)
+        cardTitle.frame = CGRect(x: margin, y: titleY, width: b.width - margin * 2, height: titleSize * 1.4)
+        cardSubtitle.fontSize = subSize
+        cardSubtitle.frame = CGRect(x: margin, y: titleY - subHeight - titleSize * 0.15,
+                                    width: b.width - margin * 2, height: subHeight)
         CATransaction.commit()
+    }
+
+    /// New card text and background. Takes effect at once, even while a card is showing.
+    func applyCards(_ style: CardStyle, image: CGImage?) {
+        self.style = style
+        applyStyleLayers(image: image)
+        applyCardText()
+    }
+
+    private func applyStyleLayers(image: CGImage?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let useImage = style.background == .image && image != nil
+        cardArt.layer.isHidden = style.background != .stage
+        cardImage.isHidden = !useImage
+        cardImage.contents = useImage ? image : nil
+        cardScrim.isHidden = !useImage
+        card.backgroundColor = (style.background == .color ? style.nsColor : NSColor.black).cgColor
+        let text = style.textIsDark ? NSColor(white: 0.08, alpha: 1) : NSColor(white: 0.94, alpha: 1)
+        cardTitle.foregroundColor = text.cgColor
+        cardSubtitle.foregroundColor = text.withAlphaComponent(0.78).cgColor
+        for l in [cardTitle, cardSubtitle] {
+            l.shadowColor = NSColor.black.cgColor
+            l.shadowOpacity = useImage ? 0.6 : 0
+            l.shadowRadius = 3
+            l.shadowOffset = .zero
+        }
+        CATransaction.commit()
+    }
+
+    private func applyCardText() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let kind: CardStyle.Kind?
+        switch currentMode {
+        case .ready: kind = .starting
+        case .curtain, .error: kind = .hidden
+        case .off, .live, .switching, .hold: kind = nil
+        }
+        if let kind {
+            cardTitle.string = style.title(kind)
+            cardSubtitle.string = style.subtitle(kind)
+        } else if currentMode == .off {
+            cardTitle.string = ""
+            cardSubtitle.string = ""
+        }
+        CATransaction.commit()
+        layoutLayers()
+    }
+
+    /// Draws the card for a mode into an image, for previews and snapshots.
+    static func renderCard(_ style: CardStyle, kind: CardStyle.Kind, size: CGSize) -> CGImage? {
+        let view = StageView(frame: NSRect(origin: .zero, size: size), isPreview: false)
+        view.applyCards(style, image: style.loadImage())
+        view.setMode(kind == .starting ? .ready : .curtain(.manual), fadeDuration: 0)
+        return view.renderLayers(size: size)
+    }
+
+    /// The look with a given picture (or a stand-in window), as viewers would see it.
+    static func renderLook(_ look: StageLook, picture: CGImage? = nil, stage: CGSize, pixels: CGSize) -> CGImage? {
+        let view = StageView(frame: NSRect(origin: .zero, size: stage), isPreview: false)
+        view.applyLook(look, image: look.loadImage(), stageWidth: stage.width)
+        view.setContents(picture ?? StageLook.sampleWindow())
+        view.setMode(.live, fadeDuration: 0)
+        return view.renderLayers(size: pixels)
+    }
+
+    func renderLayers(size: CGSize) -> CGImage? {
+        guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                  bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.scaleBy(x: size.width / max(1, bounds.width), y: size.height / max(1, bounds.height))
+        root.render(in: ctx)
+        return ctx.makeImage()
     }
 
     func setContents(_ contents: Any?) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        content.contents = contents
+        content.image.contents = contents
+        if let size = Picture.size(of: contents), size != content.size {
+            content.size = size
+            layoutPictures()
+        }
+        CATransaction.commit()
+    }
+
+    /// Margin, corners, shadow and background.
+    func applyLook(_ look: StageLook, image: CGImage?, stageWidth: CGFloat) {
+        self.look = look
+        self.stageWidth = max(1, stageWidth)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        switch look.background {
+        case .black, .image:
+            backdrop.colors = [NSColor.black.cgColor, NSColor.black.cgColor]
+        case .color:
+            let c = (NSColor(hex: look.color) ?? .black).cgColor
+            backdrop.colors = [c, c]
+        case .gradient:
+            backdrop.colors = [(NSColor(hex: look.gradientStart) ?? .black).cgColor,
+                               (NSColor(hex: look.gradientEnd) ?? .black).cgColor]
+            (backdrop.startPoint, backdrop.endPoint) = look.gradientPoints
+        }
+        backdropImage.contents = look.background == .image ? image : nil
+        backdropImage.isHidden = look.background != .image || image == nil
+        CATransaction.commit()
+        layoutLayers()
+    }
+
+    /// Each picture is fitted inside the margin at its own aspect ratio, so its corners and
+    /// shadow follow the window rather than the whole stage.
+    private func layoutPictures() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let b = bounds
+        let scale = b.width / stageWidth
+        let inset = CGFloat(look.margin / 100) * min(b.width, b.height)
+        let area = b.insetBy(dx: inset, dy: inset)
+        for p in [content, outgoing] {
+            p.layout(in: area, radius: CGFloat(look.cornerRadius) * scale,
+                     shadow: look.shadow ? max(2, 0.018 * min(b.width, b.height)) : 0)
+        }
         CATransaction.commit()
     }
 
@@ -103,30 +258,25 @@ final class StageView: NSView {
     func holdOutgoing(_ image: CGImage?) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        outgoing.removeAllAnimations()
-        outgoing.contents = image
-        outgoing.opacity = image == nil ? 0 : 1
+        outgoing.frame.removeAllAnimations()
+        outgoing.image.contents = image
+        if let size = Picture.size(of: image) { outgoing.size = size }
+        outgoing.frame.opacity = image == nil ? 0 : 1
         CATransaction.commit()
+        layoutPictures()
     }
 
     func fadeOutgoing(duration: Double) {
-        guard outgoing.opacity > 0 else { return }
-        fade(outgoing, to: 0, duration: duration)
+        guard outgoing.frame.opacity > 0 else { return }
+        fade(outgoing.frame, to: 0, duration: duration)
     }
 
     /// Cards appear instantly (hiding must never lag); they fade away on reveal.
     func setMode(_ mode: StageMode, fadeDuration: Double) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        switch mode {
-        case .ready: cardTitle.string = "Starting soon"
-        case .curtain, .error: cardTitle.string = "Back in a moment"
-        case .off: cardTitle.string = ""
-        case .live, .switching, .hold: break
-        }
-        CATransaction.commit()
+        currentMode = mode
+        applyCardText()
         if mode.showsCard {
-            outgoing.removeAllAnimations()
+            outgoing.frame.removeAllAnimations()
             fade(card, to: isPreview && mode == .curtain(.manual) ? 0.82 : 1, duration: 0)
         } else {
             fade(card, to: 0, duration: fadeDuration)
@@ -163,9 +313,32 @@ final class StageRenderer {
     /// Already zero when Reduce Motion is on.
     var fadeDuration: Double = 0.2
     private var mode: StageMode = .ready
+    private(set) var cards = CardStyle()
+    private var cardImage: CGImage?
+
+    private(set) var look = StageLook()
+    private var lookImage: CGImage?
+    /// The stage's width in points.
+    var stageWidth: CGFloat = 1920 {
+        didSet { for v in views { v.applyLook(look, image: lookImage, stageWidth: stageWidth) } }
+    }
+
+    func setLook(_ look: StageLook) {
+        self.look = look
+        lookImage = look.loadImage()
+        for v in views { v.applyLook(look, image: lookImage, stageWidth: stageWidth) }
+    }
+
+    func setCards(_ style: CardStyle) {
+        cards = style
+        cardImage = style.loadImage()
+        for v in views { v.applyCards(style, image: cardImage) }
+    }
 
     func add(_ view: StageView) {
         views.append(view)
+        view.applyCards(cards, image: cardImage)
+        view.applyLook(look, image: lookImage, stageWidth: stageWidth)
         view.setContents(frozen ?? lastSurface)
         view.setMode(mode, fadeDuration: 0)
     }
@@ -229,7 +402,7 @@ final class StageRenderer {
         for v in views { v.setMode(mode, fadeDuration: fadeDuration) }
     }
 
-    private func snapshot() -> CGImage? {
+    func snapshot() -> CGImage? {
         if let frozen { return frozen }
         guard let surface = lastSurface else { return nil }
         let image = CIImage(ioSurface: surface)
@@ -423,5 +596,51 @@ final class OnAirBorder {
     func hide() {
         guard window.isVisible else { return }
         window.orderOut(nil)
+    }
+}
+
+/// A window picture: an outer layer that casts the shadow, and an inner one clipped to the
+/// rounded corners.
+private final class Picture {
+    let frame = CALayer()
+    let image = CALayer()
+    /// The picture's pixel size, once known.
+    var size: CGSize?
+
+    init() {
+        image.contentsGravity = .resizeAspect
+        image.masksToBounds = true
+        frame.addSublayer(image)
+        frame.shadowColor = NSColor.black.cgColor
+        frame.shadowOffset = .zero
+    }
+
+    static func size(of contents: Any?) -> CGSize? {
+        guard let contents else { return nil }
+        if CFGetTypeID(contents as CFTypeRef) == CGImage.typeID {
+            let image = contents as! CGImage
+            return CGSize(width: image.width, height: image.height)
+        }
+        if let surface = contents as? IOSurface {
+            return CGSize(width: surface.width, height: surface.height)
+        }
+        return nil
+    }
+
+    func layout(in area: CGRect, radius: CGFloat, shadow: CGFloat) {
+        var rect = area
+        if let size, size.width > 0, size.height > 0 {
+            let s = min(area.width / size.width, area.height / size.height)
+            let w = size.width * s, h = size.height * s
+            rect = CGRect(x: area.midX - w / 2, y: area.midY - h / 2, width: w, height: h).integral
+        }
+        frame.frame = rect
+        image.frame = CGRect(origin: .zero, size: rect.size)
+        image.cornerRadius = radius
+        frame.shadowOpacity = shadow > 0 ? 0.5 : 0
+        frame.shadowRadius = shadow
+        frame.shadowOffset = CGSize(width: 0, height: -shadow * 0.35)
+        frame.shadowPath = shadow > 0
+            ? CGPath(roundedRect: image.frame, cornerWidth: radius, cornerHeight: radius, transform: nil) : nil
     }
 }

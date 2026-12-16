@@ -1,0 +1,38 @@
+cask "upstager" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/jhammond045/upstager/releases/download/v#{version}/Upstager-#{version}.zip"
+  name "Upstager"
+  desc "Share one stage in video calls and show only the windows you choose"
+  homepage "https://github.com/jhammond045/upstager"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on macos: ">= :sonoma"
+
+  app "Upstager.app"
+  # The app binary is also the command-line tool and MCP server.
+  binary "#{appdir}/Upstager.app/Contents/MacOS/Upstager", target: "upstager"
+
+  # Upstager isn't notarized yet; without this macOS refuses to open it the first time.
+  postflight do
+    system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/Upstager.app"]
+  end
+
+  uninstall quit: "io.github.jhammond045.upstager"
+
+  zap trash: [
+    "~/Library/Application Support/Upstager",
+    "~/Library/Logs/upstager.log",
+    "~/Library/Preferences/io.github.jhammond045.upstager.plist",
+  ]
+
+  caveats <<~EOS
+    Upstager asks for Screen Recording permission on first launch.
+    Command line and MCP server: upstager help · upstager mcp
+  EOS
+end

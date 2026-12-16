@@ -28,7 +28,9 @@ scripts/run.sh                      # build, install to ~/Applications/Upstager.
 UPSTAGER_SNAPSHOT_DIR=/tmp/snap ~/Applications/Upstager.app/Contents/MacOS/Upstager
 ```
 
-This writes every walkthrough page, in light and dark, as PNGs, then quits. It works even when the screen is locked. The images in `docs/images` come from it.
+This writes every walkthrough page, in light and dark, as PNGs, then quits. `UPSTAGER_SETTINGS_SNAPSHOT_DIR` does the same for each Settings tab. Both work even when the screen is locked. The images in `docs/images` come from them.
+
+Quit Upstager first (`Upstager quit`). Otherwise the snapshot copy can't take the control socket.
 
 ## Releases
 
@@ -53,6 +55,18 @@ A version with a hyphen, such as `v0.2.0-beta.1`, is published as a pre-release.
 
 Releases aren't signed with an Apple Developer ID or notarized. Doing that needs an Apple Developer Program membership and a "Developer ID Application" certificate. The release workflow would then sign with the hardened runtime and run `xcrun notarytool submit --wait` and `xcrun stapler staple`.
 
+### Distribution
+
+| Where | What | Updated by |
+|---|---|---|
+| GitHub Releases | .dmg, .zip, SHA256SUMS.txt | `release.yml` on a `v*` tag |
+| Homebrew tap (`jhammond045/homebrew-tap`) | `Casks/upstager.rb` from `packaging/upstager.rb.in` | `release.yml` if the `HOMEBREW_TAP_TOKEN` secret exists, or run `scripts/update-tap.sh <version>` |
+| npm (`upstager`) | `npm/`: a wrapper that runs the app's CLI and installs the matching release on first use | `release.yml` if the `NPM_TOKEN` secret exists, or run `npm publish` in `npm/` |
+| MCP Registry (`io.github.jhammond045/upstager`) | `server.json`, which points at the npm package | `mcp-publisher publish` after npm |
+| Claude Code plugin | `.claude-plugin/marketplace.json` and `plugin/` (MCP server through npx, and a skill) | The repository itself |
+
+Keep the version in `npm/package.json`, `server.json`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` in step with each release.
+
 ## Your other displays
 
 Upstager must never change the user's real displays. macOS keeps a separate saved arrangement for each combination of connected displays. Adding the stage creates a new combination, so macOS may apply an old or default arrangement.
@@ -69,14 +83,22 @@ To prevent that:
 |---|---|
 | `Sources/CGVirtualDisplayBridge` | Creates the virtual display through CoreGraphics' private `CGVirtualDisplay` API, as DeskPad and BetterDisplay do. The API is looked up at run time, so if it's missing Upstager fails softly. |
 | `StageDisplay.swift` | Owns the display, sets and enforces its mode, places it clear of real displays and restores their setup |
-| `StageSettings.swift` | Stage size presets, switch delay, fade |
+| `StageSettings.swift` | Stage size presets, switch delay, fade, cards, shortcuts; everything persisted |
 | `Windows.swift` | Finds the focused window: the topmost ordinary window of the frontmost app |
 | `Policy.swift` | Allow and block rules, session window exceptions |
 | `StageCapture.swift` | The ScreenCaptureKit stream: one window by default; with menus, the window's region of its display, with only its app included. Frames are tagged with their window so stale ones are dropped. |
 | `StageView.swift` | Stage window, preview, renderer (crossfades, copies the frame on hold), on-air outline |
 | `StageArt.swift` | The spotlight-and-footlight scene, drawn with layers, behind the viewer cards and the walkthrough header |
 | `SetupWindow.swift` | The four-page walkthrough, its illustrations, and How to Share… |
-| `AppDelegate.swift` | State machine (requested vs confirmed window, freeze, hide, revoke), focus following, menu, hotkeys, URL commands |
+| `AppDelegate.swift` | State machine (requested vs confirmed window, freeze, hide, revoke), focus following, menu, hotkeys |
+| `Cards.swift` | The Starting and Hidden cards' text and background |
+| `Look.swift` | Presentation look: margin, corners, shadow, background; the stand-in window for previews |
+| `Shortcuts.swift`, `HotKeys.swift` | Shortcut model (key names, specs like `ctrl+opt+cmd+h`), the recorder control, Carbon registration |
+| `SettingsWindow.swift` | The six-tab Settings window. Every control goes through the same code as the menu and the commands. |
+| `ControlSpec.swift` | The table of commands and settings keys. It drives the CLI, its help, the MCP tools and URL parsing. |
+| `Control.swift` | `perform(command, args)`: the one entry point for commands, settings get/set, snapshots and URL handling |
+| `ControlServer.swift` | The user-only Unix socket: newline-delimited JSON, plus `watch` |
+| `CLI.swift` | The same binary as a command-line tool and as an MCP server (`Upstager mcp`) |
 
 ### State model, briefly
 
@@ -93,4 +115,4 @@ These are possible directions, not commitments:
 - Zoom on the cursor and click highlights.
 - Cropping to part of a window.
 - A camera output.
-- A Settings window and rebindable shortcuts.
+- App Intents, for native Shortcuts actions. These need Xcode's metadata processor; until then the CLI works through "Run Shell Script".

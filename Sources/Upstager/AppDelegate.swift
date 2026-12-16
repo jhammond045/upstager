@@ -3,57 +3,61 @@ import Carbon.HIToolbox
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let policy = Policy()
-    private let settings = StageSettings()
-    private let renderer = StageRenderer()
-    private let capture = StageCapture()
-    private let border = OnAirBorder()
-    private let toast = Toast()
-    private var hotKeys: HotKeys?
-    private var setupWindow: SetupWindow?
+    let policy = Policy()
+    let settings = StageSettings()
+    let renderer = StageRenderer()
+    let capture = StageCapture()
+    let border = OnAirBorder()
+    let toast = Toast()
+    var hotKeys: HotKeys?
+    var setupWindow: SetupWindow?
 
-    private var statusItem: NSStatusItem!
-    private var stageDisplay: StageDisplay?
-    private var stageWindow: StageWindow?
-    private var previewPanel: PreviewPanel?
-    private var tickTimer: Timer?
+    var statusItem: NSStatusItem!
+    var stageDisplay: StageDisplay?
+    var stageWindow: StageWindow?
+    var previewPanel: PreviewPanel?
+    var tickTimer: Timer?
 
     // MARK: Stage state
 
-    private var stageOn = false
+    var stageOn = false
     /// The window we asked capture for. Nil when nothing allowed is wanted.
-    private var target: WindowInfo?
+    var target: WindowInfo?
     /// The window whose frames are actually on stage (confirmed by a frame). Status, outline
     /// and preview describe this one, never just the request.
-    private var shownWindow: WindowInfo?
-    private var held = false
-    private var pinned = false
-    private var manualCurtain = false
-    private var secureCurtain = false
-    private var lockCurtain = false
+    var shownWindow: WindowInfo?
+    var held = false
+    var pinned = false
+    var manualCurtain = false
+    var secureCurtain = false
+    var lockCurtain = false
     /// Something on stage was blocked: covered until a newly allowed window is confirmed.
-    private var revoked = false
-    private var captureError: String?
+    var revoked = false
+    var captureError: String?
     /// Problems with the stage itself (e.g. no virtual display), shown in the menu.
-    private var stageNotice: String?
-    /// Hotkeys another app already owns.
-    private var unavailableKeys: [String] = []
-    private var registeredKeys: Set<String> = []
+    var stageNotice: String?
+    /// Shortcuts that are working, and those another app already owns.
+    var registeredShortcuts: [ShortcutAction: Shortcut] = [:]
+    var unavailableShortcuts: [ShortcutAction: Shortcut] = [:]
+    var settingsWindow: SettingsWindow?
+    var controlServer: ControlServer?
+    /// "⌃⌥⌘C", or nil when the action has no working shortcut.
+    func keys(_ action: ShortcutAction) -> String? { registeredShortcuts[action]?.display }
 
     // MARK: Focus following
 
     /// The most recent focused window that isn't Upstager's own.
-    private var lastFront: WindowInfo?
+    var lastFront: WindowInfo?
     /// The focused window when the menu was opened; menu commands act on it.
-    private var menuTarget: WindowInfo?
-    private var candidateKey: CGWindowID?
-    private var candidateSince = Date.distantPast
-    private static let tickInterval: TimeInterval = 0.1
+    var menuTarget: WindowInfo?
+    var candidateKey: CGWindowID?
+    var candidateSince = Date.distantPast
+    static let tickInterval: TimeInterval = 0.1
     /// Focus must rest this long on something not allowed before the stage holds, so
     /// flicking through apps doesn't freeze and unfreeze the picture.
-    private static let holdDelay: TimeInterval = 0.15
+    static let holdDelay: TimeInterval = 0.15
 
-    private var mode: StageMode {
+    var mode: StageMode {
         if !stageOn { return .off }
         if manualCurtain { return .curtain(.manual) }
         if lockCurtain { return .curtain(.locked) }
@@ -66,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return shown.id == target.id ? .live : .switching
     }
 
-    private var effectiveFade: Double {
+    var effectiveFade: Double {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : settings.fadeDuration
     }
 
@@ -80,6 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
 
         renderer.fadeDuration = effectiveFade
+        renderer.setCards(settings.cards)
+        renderer.stageWidth = CGFloat(settings.preset.width)
+        renderer.setLook(settings.look)
         capture.includeMenus = settings.includeMenus
         capture.onFrame = { [weak self] surface, windowID in
             self?.handleFrame(surface, windowID: windowID)
@@ -97,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !CGPreflightScreenCaptureAccess() { log("no Screen Recording permission yet") }
 
         registerHotKeys()
+        updateControlServer()
         observeSystem()
         lockCurtain = Self.screenIsLocked()
         if policy.showPreview { showPreview(true) }
@@ -106,7 +114,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MainActor.assumeIsolated { self?.tick() }
         }
         refresh()
-        if let folder = ProcessInfo.processInfo.environment["UPSTAGER_SNAPSHOT_DIR"] {
+        if let folder = ProcessInfo.processInfo.environment["UPSTAGER_SETTINGS_SNAPSHOT_DIR"] {
+            openSettings(tab: .general)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                self?.settingsWindow?.snapshotTabs(to: folder, appearance: .aqua, suffix: "light")
+                self?.settingsWindow?.snapshotTabs(to: folder, appearance: .darkAqua, suffix: "dark")
+                NSApp.terminate(nil)
+            }
+        } else if let folder = ProcessInfo.processInfo.environment["UPSTAGER_SNAPSHOT_DIR"] {
             showSetup(page: 0)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.setupWindow?.snapshotPages(to: folder, appearance: .aqua, suffix: "light")
@@ -121,52 +136,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         capture.setTarget(nil)
+        controlServer?.stop()
     }
 
-    /// upstager://hide, reveal, curtain[/on|off], pin, preview, stage, preset/<id>,
-    /// delay/<seconds>, fade/<seconds>: for Stream Deck, Raycast, Shortcuts and scripts.
+    /// upstager:// URLs run the same commands as the command-line tool (see Control.swift):
+    /// for Stream Deck, Raycast, Shortcuts and scripts.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme == "upstager" {
-            let parts = ([url.host ?? ""] + url.pathComponents.filter { $0 != "/" }).filter { !$0.isEmpty }
-            log("url command: \(parts.joined(separator: "/"))")
-            handleCommand(parts)
-        }
-    }
-
-    private func handleCommand(_ parts: [String]) {
-        guard let verb = parts.first?.lowercased() else { return }
-        let arg = parts.count > 1 ? parts[1] : nil
-        switch verb {
-        case "hide": hideStage()
-        case "reveal": if manualCurtain { toggleHidden() }
-        case "curtain":
-            if arg == "on" { hideStage() } else if arg == "off" { if manualCurtain { toggleHidden() } } else { toggleHidden() }
-        case "pin": togglePin()
-        case "preview": togglePreview()
-        case "stage": toggleStage()
-        case "preset":
-            guard let id = arg, let preset = settings.allPresets.first(where: { $0.id == id || $0.name == id }) else {
-                log("url command: unknown preset \(arg ?? "")")
-                return
-            }
-            switchPreset(to: preset)
-        case "delay":
-            if let s = arg.flatMap(Double.init), s >= 0, s <= 10 { settings.switchDelay = s }
-        case "fade":
-            if let s = arg.flatMap(Double.init), s >= 0, s <= 3 {
-                settings.fadeDuration = s
-                renderer.fadeDuration = effectiveFade
-            }
-        default:
-            log("url command: unknown \(verb)")
+            log("url command: \(url.host ?? "")\(url.path)")
+            handleURL(url)
         }
     }
 
     // MARK: Stage display
 
-    private var presetAspect: NSSize { NSSize(width: settings.preset.width, height: settings.preset.height) }
+    var presetAspect: NSSize { NSSize(width: settings.preset.width, height: settings.preset.height) }
 
-    private func startStage(display ready: StageDisplay? = nil) {
+    func startStage(display ready: StageDisplay? = nil) {
         guard !stageOn else { return }
         resetPresentation()
         stageOn = true
@@ -188,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// macOS takes a moment to publish a new display as a screen.
-    private func placeStageWindow(view: StageView, attempt: Int) {
+    func placeStageWindow(view: StageView, attempt: Int) {
         guard stageOn, let display = stageDisplay else { return }
         if let screen = display.screen {
             stageWindow = StageWindow(view: view, screen: screen, aspect: presetAspect)
@@ -207,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func stopStage() {
+    func stopStage() {
         guard stageOn else { return }
         stageOn = false
         resetPresentation()
@@ -221,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Back to a clean, covered stage. Saved rules and settings are kept.
-    private func resetPresentation() {
+    func resetPresentation() {
         capture.setTarget(nil)
         renderer.clear()
         target = nil
@@ -233,11 +219,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         candidateKey = nil
     }
 
-    private var displayRetry: Timer?
+    var displayRetry: Timer?
 
     /// Creating the display can fail for a while, e.g. while displays sleep macOS keeps the
     /// previous run's stage until they wake. Keep trying, and switch over once it works.
-    private func retryStageDisplay() {
+    func retryStageDisplay() {
         guard displayRetry == nil else { return }
         var attempts = 0
         displayRetry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
@@ -259,14 +245,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// The real displays last seen, to notice monitors being plugged in or out.
-    private var physicalDisplays = Set(StageDisplay.physicalDisplays())
-    private var stageRebuild: DispatchWorkItem?
+    var physicalDisplays = Set(StageDisplay.physicalDisplays())
+    var stageRebuild: DispatchWorkItem?
 
     /// macOS remembers resolution and arrangement for each combination of connected
     /// displays. If the stage is connected while monitors are plugged in, the combination is
     /// new and macOS falls back to defaults. So: take the stage away, let macOS restore the
     /// saved setup for the real displays, then put the stage back beside them.
-    private func physicalDisplaysChanged() {
+    func physicalDisplaysChanged() {
         let now = Set(StageDisplay.physicalDisplays())
         guard now != physicalDisplays else { return }
         physicalDisplays = now
@@ -287,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
     }
 
-    @objc private func screensChanged() {
+    @objc func screensChanged() {
         physicalDisplaysChanged()
         guard let display = stageDisplay, let screen = display.screen, let window = stageWindow else { return }
         if window.frame != screen.frame {
@@ -298,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Frames
 
-    private func handleFrame(_ surface: IOSurface, windowID: CGWindowID) {
+    func handleFrame(_ surface: IOSurface, windowID: CGWindowID) {
         // Late frames from a superseded request, or anything while held, are dropped.
         guard stageOn, !held, let target, target.id == windowID else { return }
         renderer.show(surface: surface)
@@ -315,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Focus following
 
-    private func tick() {
+    func tick() {
         let secure = policy.passwordCurtain && IsSecureEventInputEnabled()
         if secure != secureCurtain {
             secureCurtain = secure
@@ -358,7 +344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// True once focus has rested on the same key for `delay` seconds and the stage
     /// disagrees with it.
-    private func debounce(key: CGWindowID, delay: TimeInterval) -> Bool {
+    func debounce(key: CGWindowID, delay: TimeInterval) -> Bool {
         let now = Date()
         if candidateKey != key {
             candidateKey = key
@@ -367,16 +353,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return now.timeIntervalSince(candidateSince) >= delay && needsDecision(key)
     }
 
-    private func needsDecision(_ key: CGWindowID) -> Bool {
+    func needsDecision(_ key: CGWindowID) -> Bool {
         if key == 0 { return !held && target != nil }
         return target?.id != key || held
     }
 
-    private func willGoLive(_ w: WindowInfo) -> Bool {
+    func willGoLive(_ w: WindowInfo) -> Bool {
         policy.allows(w) && !isOnStageDisplay(w)
     }
 
-    private func decide(_ w: WindowInfo?) {
+    func decide(_ w: WindowInfo?) {
         guard let w, willGoLive(w) else {
             hold()
             return
@@ -384,7 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         goLive(w)
     }
 
-    private func goLive(_ w: WindowInfo) {
+    func goLive(_ w: WindowInfo) {
         let changed = target?.id != w.id || held
         if target?.id != w.id, shownWindow != nil {
             renderer.beginCrossfade()
@@ -400,7 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Focus moved to something not allowed: keep a frozen copy of the last frame.
-    private func hold() {
+    func hold() {
         guard !held, target != nil else { return }
         if shownWindow == nil {
             // Nothing confirmed yet: just stop asking.
@@ -416,7 +402,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Something on stage (live, switching or frozen) was blocked: cover the stage now and
     /// forget every picture of it.
-    private func revoke() {
+    func revoke() {
         log("revoked: stage covered")
         resetPresentation()
         revoked = true
@@ -424,14 +410,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
     }
 
-    private func isOnStageDisplay(_ w: WindowInfo) -> Bool {
+    func isOnStageDisplay(_ w: WindowInfo) -> Bool {
         guard let id = stageDisplay?.displayID else { return false }
         return Windows.display(for: w.frame) == id
     }
 
     /// Apply a rule change right away: anything on stage that is no longer allowed is
     /// covered at once (even when pinned), then the stage follows focus again.
-    private func reevaluate() {
+    func reevaluate() {
         guard stageOn else { refresh(); return }
         for w in [target, shownWindow].compactMap({ $0 }) where !policy.allows(w) {
             revoke()
@@ -445,15 +431,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Presentation
 
-    private func refresh() {
+    func refresh() {
         let m = mode
         renderer.setMode(m)
         updateBorder()
         updateStatusItem(m)
         updatePreviewStatus(m)
+        settingsChanged()
     }
 
-    private func updateBorder() {
+    func updateBorder() {
         guard policy.showBorder, stageOn, mode == .live, let shown = shownWindow else {
             border.hide()
             return
@@ -461,10 +448,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         border.show(around: shown.frame, pinned: pinned)
     }
 
-    private var hasAllowedSomething: Bool { policy.hasAnythingAllowed }
+    var hasAllowedSomething: Bool { policy.hasAnythingAllowed }
 
     /// One line describing what is on stage, for the menu header, preview and VoiceOver.
-    private func stateLine(_ m: StageMode) -> String {
+    func stateLine(_ m: StageMode) -> String {
         switch m {
         case .off: return stageRebuild != nil ? "Stage Paused — Displays Changing…" : "Stage Off"
         case .ready:
@@ -481,20 +468,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private static let statusWords = ["LIVE", "PINNED", "FROZEN", "HIDDEN", "READY", "ERROR", "OFF"]
+    static let statusWords = ["LIVE", "PINNED", "FROZEN", "HIDDEN", "READY", "ERROR", "OFF"]
     /// One indicator per state, with distinct shapes for people who can't tell the colours apart.
-    private static let indicators = ["●", "◆", "■", "◐", "▲"]
-    private static let statusFont = NSFont.monospacedSystemFont(ofSize: 11, weight: .semibold)
+    static let indicators = ["●", "◆", "■", "◐", "▲"]
+    static let statusFont = NSFont.monospacedSystemFont(ofSize: 11, weight: .semibold)
 
     /// Wide enough for the longest state word, so the menu bar doesn't shift.
-    private static func statusWidth() -> CGFloat {
+    static func statusWidth() -> CGFloat {
         // Glyph plus a state dot only: a wide item gets hidden behind the notch on MacBooks.
         let dot = indicators.map { ($0 as NSString).size(withAttributes: [.font: statusFont]).width }.max() ?? 8
         return ceil(18 + 2 + dot + 8)
     }
 
     /// The state's indicator and colour; idle states show none.
-    private func statusIndicator(_ m: StageMode) -> (String, NSColor) {
+    func statusIndicator(_ m: StageMode) -> (String, NSColor) {
         switch m {
         case .off, .ready: return ("●", .clear)
         case .live, .switching: return pinned ? ("◆", .systemBlue) : ("●", .systemRed)
@@ -504,7 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func updateStatusItem(_ m: StageMode) {
+    func updateStatusItem(_ m: StageMode) {
         guard let button = statusItem?.button else { return }
         let (shape, color) = statusIndicator(m)
         // The state in words is in the tooltip, the menu header and VoiceOver.
@@ -519,7 +506,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         button.setAccessibilityValue(line)
     }
 
-    private func updatePreviewStatus(_ m: StageMode) {
+    func updatePreviewStatus(_ m: StageMode) {
         guard let preview = previewPanel else { return }
         let name = shownWindow?.label ?? target?.label ?? ""
         let (symbol, text, tint): (String, String, NSColor) = {
@@ -529,14 +516,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let t = target { return ("hourglass", "Starting — \(t.label)", .secondaryLabelColor) }
                 return hasAllowedSomething
                     ? ("hand.point.up.left", "Focus an allowed window to go live", .secondaryLabelColor)
-                    : ("hand.point.up.left", "Focus a window and press ⌃⌥⌘W", .secondaryLabelColor)
+                    : ("hand.point.up.left", keys(.toggleWindow).map { "Focus a window and press \($0)" } ?? "Focus a window and allow it from the menu", .secondaryLabelColor)
             case .live: return pinned ? ("pin.fill", "Pinned — \(name)", .systemBlue) : ("record.circle", "Live — \(name)", .systemRed)
             case .switching: return ("arrow.triangle.2.circlepath", "Switching to \(target?.label ?? "")…", .systemRed)
             case .hold: return ("pause.circle", "Frozen — \(name)", .systemOrange)
             case .curtain(let reason):
                 let why: String = {
                     switch reason {
-                    case .manual: return target != nil ? "Ready to Resume — \(name)  (⌃⌥⌘C)" : "Resume with ⌃⌥⌘C"
+                    case .manual:
+                        let key = keys(.toggleHidden)
+                        if target != nil { return "Ready to Resume — \(name)" + (key.map { "  (\($0))" } ?? "") }
+                        return key.map { "Resume with \($0)" } ?? "Reveal from the Menu"
                     case .secureInput: return "Secure Input Active"
                     case .locked: return "Screen Locked"
                     case .revoked: return "Window Blocked — Focus an Allowed Window"
@@ -550,8 +540,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Menu-bar template glyph from the app bundle (tinted by macOS), or nil before branding exists.
-    private static var glyphCache: [String: NSImage] = [:]
-    private static func glyph(_ name: String) -> NSImage? {
+    static var glyphCache: [String: NSImage] = [:]
+    static func glyph(_ name: String) -> NSImage? {
         if let cached = glyphCache[name] { return cached }
         guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
               let image = NSImage(contentsOf: url) else { return nil }
@@ -567,7 +557,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }
 
-    private func showPreview(_ show: Bool) {
+    func showPreview(_ show: Bool) {
         if show {
             if previewPanel == nil {
                 let view = StageView(frame: NSRect(x: 0, y: 0, width: 340, height: 191), isPreview: true)
@@ -590,7 +580,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func announce(_ text: String) {
+    func announce(_ text: String) {
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue]
@@ -598,7 +588,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// The walkthrough. nil resumes where the user left off.
-    private func showSetup(page: Int?) {
+    func showSetup(page: Int?) {
         if setupWindow == nil {
             let w = SetupWindow()
             w.status = { [weak self] in self?.setupStatus() ?? SetupStatus() }
@@ -631,7 +621,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupWindow?.present(page: page.flatMap { SetupWindow.Page(rawValue: $0) })
     }
 
-    private func setupStatus() -> SetupStatus {
+    func setupStatus() -> SetupStatus {
         SetupStatus(
             permission: CGPreflightScreenCaptureAccess(),
             permissionRequested: settings.permissionRequested,
@@ -640,9 +630,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             shownName: shownWindow?.appName,
             stageOn: stageOn,
             usesWindow: stageOn && stageDisplay == nil,
-            shortcutAllow: registeredKeys.contains("w"),
-            shortcutHide: registeredKeys.contains("h"),
-            shortcutReveal: registeredKeys.contains("c"),
+            shortcutAllow: registeredShortcuts[.toggleWindow],
+            shortcutHide: registeredShortcuts[.hide],
+            shortcutReveal: registeredShortcuts[.toggleHidden],
             aspect: presetAspect,
             setupDone: settings.setupDone,
             savedPage: settings.setupPage
@@ -651,33 +641,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Hotkeys
 
-    private static let keyNames: [Int: String] = [
-        kVK_ANSI_C: "C", kVK_ANSI_H: "H", kVK_ANSI_P: "P", kVK_ANSI_W: "W", kVK_ANSI_A: "A", kVK_ANSI_V: "V",
-    ]
-
-    private func registerHotKeys() {
-        let keys = HotKeys()
-        let bindings: [(Int, () -> Void)] = [
-            (kVK_ANSI_C, { [weak self] in MainActor.assumeIsolated { self?.toggleHidden() } }),
-            (kVK_ANSI_H, { [weak self] in MainActor.assumeIsolated { self?.hideStage() } }),
-            (kVK_ANSI_P, { [weak self] in MainActor.assumeIsolated { self?.togglePin() } }),
-            (kVK_ANSI_W, { [weak self] in MainActor.assumeIsolated { self?.hotkeyToggleWindow() } }),
-            (kVK_ANSI_A, { [weak self] in MainActor.assumeIsolated { self?.hotkeyToggleApp() } }),
-            (kVK_ANSI_V, { [weak self] in MainActor.assumeIsolated { self?.togglePreview() } }),
-        ]
-        for (code, handler) in bindings {
-            let name = Self.keyNames[code] ?? "?"
-            if keys.register(keyCode: code, handler) {
-                registeredKeys.insert(name.lowercased())
-            } else {
-                unavailableKeys.append("⌃⌥⌘\(name)")
-            }
-        }
+    /// (Re)registers every shortcut from settings. Called at launch and after any change.
+    func registerHotKeys() {
+        let keys = hotKeys ?? HotKeys()
         hotKeys = keys
+        keys.unregisterAll()
+        registeredShortcuts = [:]
+        unavailableShortcuts = [:]
+        guard !hotKeysSuspended else { return }
+        for action in ShortcutAction.allCases {
+            guard let shortcut = settings.shortcut(for: action) else { continue }
+            let ok = keys.register(shortcut) { [weak self] in
+                MainActor.assumeIsolated { self?.runShortcut(action) }
+            }
+            if ok { registeredShortcuts[action] = shortcut } else { unavailableShortcuts[action] = shortcut }
+        }
+        refresh()
+    }
+
+    /// While a shortcut is being recorded, Upstager's own hotkeys must not swallow the keys.
+    var hotKeysSuspended = false {
+        didSet { if hotKeysSuspended != oldValue { registerHotKeys() } }
+    }
+
+    func runShortcut(_ action: ShortcutAction) {
+        switch action {
+        case .toggleHidden: toggleHidden()
+        case .hide: hideStage()
+        case .pin: togglePin()
+        case .toggleWindow: hotkeyToggleWindow()
+        case .toggleApp: hotkeyToggleApp()
+        case .preview: togglePreview()
+        case .stage: toggleStage()
+        case .settings: openSettings(tab: nil)
+        }
     }
 
     /// The window a hotkey should act on: whatever is focused right now.
-    private func focusedWindowNow() -> WindowInfo? {
+    func focusedWindowNow() -> WindowInfo? {
         switch Windows.frontmost() {
         case .window(let w): lastFront = w; return w
         case .ownApp: return lastFront
@@ -688,7 +689,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Actions
 
     /// Hide or reveal. Hiding is instant; revealing shows only what is allowed now.
-    @objc private func toggleHidden() {
+    @objc func toggleHidden() {
         if manualCurtain {
             manualCurtain = false
             if case .curtain(let reason) = mode {
@@ -709,12 +710,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Only ever hides: pressing it twice never reveals anything.
-    @objc private func hideStage() {
+    @objc func hideStage() {
         guard !manualCurtain else { return }
         toggleHidden()
     }
 
-    @objc private func togglePin() {
+    @objc func togglePin() {
         if pinned {
             pinned = false
             toast.show("Following allowed windows")
@@ -730,27 +731,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
     }
 
-    private func hotkeyToggleWindow() {
+    func hotkeyToggleWindow() {
         guard let w = focusedWindowNow() else { toast.show("No Window Selected"); return }
         toggleWindow(w)
     }
 
-    private func hotkeyToggleApp() {
+    func hotkeyToggleApp() {
         guard let w = focusedWindowNow() else { toast.show("No Window Selected"); return }
         toggleApp(w)
     }
 
-    @objc private func menuToggleWindow() {
+    @objc func menuToggleWindow() {
         guard let w = menuTarget else { return }
         toggleWindow(w)
     }
 
-    @objc private func menuToggleApp() {
+    @objc func menuToggleApp() {
         guard let w = menuTarget else { return }
         toggleApp(w)
     }
 
-    @objc private func menuToggleBlockApp() {
+    @objc func menuToggleBlockApp() {
         guard let w = menuTarget, let bundle = w.bundleID else { return }
         if policy.isBlocked(app: bundle) {
             policy.unblockApp(bundle)
@@ -762,7 +763,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reevaluate()
     }
 
-    private func toggleWindow(_ w: WindowInfo) {
+    func toggleWindow(_ w: WindowInfo) {
         if policy.allows(w) {
             policy.blockWindow(w)
             toast.show("Window blocked — \(w.appName)", symbol: "hand.raised")
@@ -780,7 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reevaluate()
     }
 
-    private func toggleApp(_ w: WindowInfo) {
+    func toggleApp(_ w: WindowInfo) {
         guard let bundle = w.bundleID else { toast.show("Can't identify that app"); return }
         if policy.allowedApps.contains(bundle) {
             policy.removeAllowedApp(bundle)
@@ -802,7 +803,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reevaluate()
     }
 
-    private func confirm(title: String, text: String, button: String) -> Bool {
+    func confirm(title: String, text: String, button: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
@@ -815,12 +816,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
-    @objc private func togglePreview() {
+    @objc func togglePreview() {
         policy.showPreview = previewPanel == nil
         showPreview(policy.showPreview)
     }
 
-    @objc private func toggleStage() {
+    @objc func toggleStage() {
         if let pending = stageRebuild {
             // Waiting for displays to settle: start now instead.
             pending.cancel()
@@ -831,16 +832,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if stageOn { stopStage() } else { startStage() }
     }
 
-    @objc private func toggleBorder() {
+    @objc func toggleBorder() {
         policy.showBorder.toggle()
         updateBorder()
     }
 
-    @objc private func togglePasswordCurtain() {
+    @objc func togglePasswordCurtain() {
         policy.passwordCurtain.toggle()
     }
 
-    @objc private func toggleIncludeMenus() {
+    @objc func toggleIncludeMenus() {
         if !settings.includeMenus {
             guard confirm(
                 title: "Include menus and dialogs?",
@@ -852,12 +853,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         capture.includeMenus = settings.includeMenus
     }
 
-    @objc private func setModeAllowList() {
+    @objc func setModeAllowList() {
         policy.mode = .allowList
         reevaluate()
     }
 
-    @objc private func setModeAnyExceptBlocked() {
+    @objc func setModeAnyExceptBlocked() {
         guard policy.mode != .anyExceptBlocked else { return }
         guard confirm(
             title: "Allow all unblocked apps?",
@@ -868,46 +869,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reevaluate()
     }
 
-    @objc private func removeAllowedApp(_ sender: NSMenuItem) {
+    @objc func removeAllowedApp(_ sender: NSMenuItem) {
         guard let bundle = sender.representedObject as? String else { return }
         policy.removeAllowedApp(bundle)
         reevaluate()
     }
 
-    @objc private func removeBlockedApp(_ sender: NSMenuItem) {
+    @objc func removeBlockedApp(_ sender: NSMenuItem) {
         guard let bundle = sender.representedObject as? String else { return }
         policy.unblockApp(bundle)
         reevaluate()
     }
 
-    @objc private func removeWindowException(_ sender: NSMenuItem) {
+    @objc func removeWindowException(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? CGWindowID else { return }
         policy.removeWindowException(id)
         reevaluate()
     }
 
-    @objc private func restoreDefaultBlocks() {
+    @objc func restoreDefaultBlocks() {
         policy.restoreDefaultBlocks()
         toast.show("Default blocks restored")
         reevaluate()
     }
 
-    @objc private func retryCapture() {
+    @objc func retryCapture() {
         captureError = nil
         capture.retry()
         refresh()
     }
 
-    @objc private func openScreenRecordingSettings() {
+    @objc func openScreenRecordingSettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
     }
 
     /// "How to Share…": the sharing page, or permission first if that's missing.
-    @objc private func openSetup() { showSetup(page: CGPreflightScreenCaptureAccess() ? 3 : 1) }
+    @objc func openSetup() { showSetup(page: CGPreflightScreenCaptureAccess() ? 3 : 1) }
 
-    @objc private func showPermissionSetup() { showSetup(page: 1) }
+    @objc func showPermissionSetup() { showSetup(page: 1) }
 
-    @objc private func quit() {
+    @objc func showSettings() { openSettings(tab: nil) }
+
+    @objc func openShortcutSettings() { openSettings(tab: .shortcuts) }
+
+    @objc func openLookSettings() { openSettings(tab: .presentation) }
+
+    func openSettings(tab: SettingsTab?) {
+        if settingsWindow == nil { settingsWindow = SettingsWindow(app: self) }
+        settingsWindow?.present(tab: tab)
+    }
+
+    @objc func quit() {
         NSApp.terminate(nil)
     }
 
@@ -941,32 +953,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let stageNotice {
             menu.addItem(disabled(truncate(stageNotice), symbol: "exclamationmark.triangle"))
         }
-        if !unavailableKeys.isEmpty {
+        if !unavailableShortcuts.isEmpty {
             let parent = NSMenuItem(title: "Unavailable Shortcuts", action: nil, keyEquivalent: "")
             parent.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: nil)
             let sub = NSMenu()
-            for key in unavailableKeys { sub.addItem(disabled("\(key) — Used by Another App", symbol: nil)) }
+            for action in ShortcutAction.allCases {
+                guard let s = unavailableShortcuts[action] else { continue }
+                sub.addItem(disabled("\(s.display) — Used by Another App", symbol: nil))
+            }
+            sub.addItem(.separator())
+            sub.addItem(item("Change Shortcuts…", #selector(openShortcutSettings)))
             parent.submenu = sub
             menu.addItem(parent)
         }
 
         menu.addItem(.separator())
         menu.addItem(item(manualCurtain ? "Reveal Stage" : "Hide Stage", #selector(toggleHidden),
-                          key: "c", symbol: manualCurtain ? "eye" : "eye.slash"))
-        let pin = item(pinned ? "Unpin Window" : "Pin Live Window", #selector(togglePin), key: "p", symbol: "pin")
+                          action: .toggleHidden, symbol: manualCurtain ? "eye" : "eye.slash"))
+        let pin = item(pinned ? "Unpin Window" : "Pin Live Window", #selector(togglePin), action: .pin, symbol: "pin")
         pin.isEnabled = pinned || m == .live
         menu.addItem(pin)
         menu.addItem(item(previewPanel == nil ? "Show Preview" : "Hide Preview", #selector(togglePreview),
-                          key: "v", symbol: "rectangle.inset.filled"))
+                          action: .preview, symbol: "rectangle.inset.filled"))
 
         menu.addItem(.separator())
         if let w = menuTarget {
             menu.addItem(disabled("Focused Window — " + truncate(w.label, 44), symbol: nil))
             menu.addItem(item(policy.allows(w) ? "Block This Window for This Session" : "Allow This Window for This Session",
-                              #selector(menuToggleWindow), key: "w"))
+                              #selector(menuToggleWindow), action: .toggleWindow))
             if let bundle = w.bundleID {
                 menu.addItem(item(policy.allowedApps.contains(bundle) ? "Remove \(w.appName) from Allowed Apps" : "Always Allow \(w.appName)…",
-                                  #selector(menuToggleApp), key: "a"))
+                                  #selector(menuToggleApp), action: .toggleApp))
                 menu.addItem(item(policy.isBlocked(app: bundle) ? "Unblock \(w.appName)" : "Block \(w.appName)",
                                   #selector(menuToggleBlockApp)))
             }
@@ -979,6 +996,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(stageSizeMenu())
         menu.addItem(stageSettingsMenu())
         menu.addItem(item("How to Share…", #selector(openSetup)))
+        let settingsItem = item("Settings…", #selector(showSettings), action: .settings)
+        if settingsItem.keyEquivalent.isEmpty { settingsItem.keyEquivalent = ","; settingsItem.keyEquivalentModifierMask = .command }
+        menu.addItem(settingsItem)
 
         menu.addItem(.separator())
         menu.addItem(item(stageOn ? "Turn Stage Off" : "Turn Stage On", #selector(toggleStage)))
@@ -987,7 +1007,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(quitItem)
     }
 
-    private func sharingRulesMenu() -> NSMenuItem {
+    func sharingRulesMenu() -> NSMenuItem {
         let parent = NSMenuItem(title: "Sharing Rules", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         sub.addItem(item("Only Allowed Apps and Windows", #selector(setModeAllowList), checked: policy.mode == .allowList))
@@ -1004,17 +1024,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return parent
     }
 
-    private func stageSettingsMenu() -> NSMenuItem {
+    func stageSettingsMenu() -> NSMenuItem {
         let parent = NSMenuItem(title: "Stage Settings", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         sub.addItem(switchDelayMenu())
         sub.addItem(fadeMenu())
         sub.addItem(item("Highlight Live Window", #selector(toggleBorder), checked: policy.showBorder))
+        sub.addItem(.separator())
+        sub.addItem(item("Margin, Shadow and Background…", #selector(openLookSettings)))
         parent.submenu = sub
         return parent
     }
 
-    private func stageSizeMenu() -> NSMenuItem {
+    func stageSizeMenu() -> NSMenuItem {
         let parent = NSMenuItem(title: "Stage Size · \(settings.preset.name)", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         for p in StagePreset.builtIn {
@@ -1041,14 +1063,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return parent
     }
 
-    private func presetItem(_ p: StagePreset) -> NSMenuItem {
+    func presetItem(_ p: StagePreset) -> NSMenuItem {
         let it = item(p.label, #selector(choosePreset(_:)), checked: p.id == settings.presetID)
         it.representedObject = p.id
         it.toolTip = p.detail
         return it
     }
 
-    private func switchDelayMenu() -> NSMenuItem {
+    func switchDelayMenu() -> NSMenuItem {
         let current = settings.switchDelay
         let parent = NSMenuItem(title: "Window Switch Delay · \(StageSettings.describeDelay(current))", action: nil, keyEquivalent: "")
         let sub = NSMenu()
@@ -1069,7 +1091,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return parent
     }
 
-    private func fadeMenu() -> NSMenuItem {
+    func fadeMenu() -> NSMenuItem {
         let current = settings.fadeDuration
         let name = StageSettings.fadeChoices.first { abs($0.1 - current) < 0.001 }?.0 ?? String(format: "%g s", current)
         let parent = NSMenuItem(title: "Window Transition · \(name)", action: nil, keyEquivalent: "")
@@ -1089,7 +1111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Stage size
 
-    @objc private func choosePreset(_ sender: NSMenuItem) {
+    @objc func choosePreset(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String,
               let preset = settings.allPresets.first(where: { $0.id == id }) else { return }
         switchPreset(to: preset)
@@ -1097,7 +1119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The choice is saved only once macOS accepts it.
     @discardableResult
-    private func switchPreset(to preset: StagePreset) -> Bool {
+    func switchPreset(to preset: StagePreset) -> Bool {
         if let display = stageDisplay {
             let previous = display.preset
             guard display.apply(preset) else {
@@ -1111,13 +1133,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.setContentSize(NSSize(width: 960, height: 960 * aspect.height / aspect.width))
         }
         settings.presetID = preset.id
+        renderer.stageWidth = CGFloat(preset.width)
         capture.maxPixels = CGSize(width: preset.pixelWidth, height: preset.pixelHeight)
         previewPanel?.fitAspect(presetAspect)
         toast.show("Stage Size — \(preset.label)")
         return true
     }
 
-    @objc private func newCustomPreset() {
+    @objc func newCustomPreset() {
         let base = settings.preset
         var nameText = ""
         var widthText = "\(base.width)"
@@ -1181,19 +1204,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func removeCustomPreset(_ sender: NSMenuItem) {
+    @objc func removeCustomPreset(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         let wasCurrent = settings.presetID == id
         settings.removeCustom(id: id)
         if wasCurrent { switchPreset(to: settings.preset) }
     }
 
-    @objc private func chooseSwitchDelay(_ sender: NSMenuItem) {
+    @objc func chooseSwitchDelay(_ sender: NSMenuItem) {
         guard let d = sender.representedObject as? Double else { return }
         settings.switchDelay = d
     }
 
-    @objc private func customSwitchDelay() {
+    @objc func customSwitchDelay() {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.minimum = 0
@@ -1224,7 +1247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func chooseFade(_ sender: NSMenuItem) {
+    @objc func chooseFade(_ sender: NSMenuItem) {
         guard let d = sender.representedObject as? Double else { return }
         settings.fadeDuration = d
         renderer.fadeDuration = effectiveFade
@@ -1232,12 +1255,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Menu helpers
 
-    private func item(_ title: String, _ action: Selector, key: String = "", checked: Bool = false, symbol: String? = nil) -> NSMenuItem {
-        let it = NSMenuItem(title: title, action: action, keyEquivalent: "")
+    func item(_ title: String, _ selector: Selector, action shortcut: ShortcutAction? = nil, checked: Bool = false, symbol: String? = nil) -> NSMenuItem {
+        let it = NSMenuItem(title: title, action: selector, keyEquivalent: "")
         // Show a shortcut only if it was actually registered.
-        if !key.isEmpty, registeredKeys.contains(key) {
+        if let shortcut, let (key, mods) = registeredShortcuts[shortcut]?.menuKeyEquivalent {
             it.keyEquivalent = key
-            it.keyEquivalentModifierMask = [.control, .option, .command]
+            it.keyEquivalentModifierMask = mods
         }
         it.target = self
         it.state = checked ? .on : .off
@@ -1245,14 +1268,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return it
     }
 
-    private func disabled(_ title: String, symbol: String?) -> NSMenuItem {
+    func disabled(_ title: String, symbol: String?) -> NSMenuItem {
         let it = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         it.isEnabled = false
         if let symbol { it.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
         return it
     }
 
-    private func appListItem(_ title: String, _ bundles: Set<String>, _ remove: Selector) -> NSMenuItem {
+    func appListItem(_ title: String, _ bundles: Set<String>, _ remove: Selector) -> NSMenuItem {
         let parent = NSMenuItem(title: "\(title) (\(bundles.count))", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         if bundles.isEmpty {
@@ -1270,7 +1293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return parent
     }
 
-    private func windowExceptionsItem() -> NSMenuItem {
+    func windowExceptionsItem() -> NSMenuItem {
         let all = policy.allowedWindows.map { ($0.value, true) } + policy.blockedWindows.map { ($0.value, false) }
         let parent = NSMenuItem(title: "Window Exceptions This Session (\(all.count))", action: nil, keyEquivalent: "")
         let sub = NSMenu()
@@ -1288,18 +1311,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return parent
     }
 
-    private func appName(_ bundle: String) -> String {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return bundle }
+    func appName(_ bundle: String) -> String {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else {
+            return Policy.knownNames[bundle] ?? bundle
+        }
         return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 
-    private func truncate(_ s: String, _ n: Int = 60) -> String {
+    func truncate(_ s: String, _ n: Int = 60) -> String {
         s.count > n ? String(s.prefix(n - 1)) + "…" : s
     }
 
     // MARK: System events
 
-    private func observeSystem() {
+    func observeSystem() {
         let dnc = DistributedNotificationCenter.default()
         dnc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lockCurtain = true; self?.refresh() }
@@ -1331,7 +1356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
     }
 
-    private static func screenIsLocked() -> Bool {
+    static func screenIsLocked() -> Bool {
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
         return (session["CGSSessionScreenIsLocked"] as? Bool) ?? false
     }
@@ -1339,10 +1364,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 /// A brief message near the top of the main display, for actions the presenter just took.
 final class Toast {
-    private let panel: NSPanel
-    private let icon = NSImageView()
-    private let label = NSTextField(labelWithString: "")
-    private var hideWork: DispatchWorkItem?
+    let panel: NSPanel
+    let icon = NSImageView()
+    let label = NSTextField(labelWithString: "")
+    var hideWork: DispatchWorkItem?
 
     init() {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 36),

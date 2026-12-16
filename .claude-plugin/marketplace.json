@@ -1,0 +1,17 @@
+{
+  "name": "upstager",
+  "owner": { "name": "jhammond045" },
+  "metadata": {
+    "description": "Upstager: share one stage in video calls and show only the windows you choose. Control it from agents."
+  },
+  "plugins": [
+    {
+      "name": "upstager",
+      "source": "./plugin",
+      "description": "MCP tools and a skill for driving Upstager, the macOS screen-sharing stage: put windows on stage, hide, set cards and looks, snapshot what viewers see.",
+      "version": "0.2.0",
+      "category": "productivity",
+      "keywords": ["macos", "screen-sharing", "presentation", "video-calls", "mcp"]
+    }
+  ]
+}

@@ -24,6 +24,17 @@ final class Policy {
         "com.cisco.webexmeetingsapp",
     ]
 
+    /// Names for the default blocks, for when the app isn't installed.
+    static let knownNames: [String: String] = [
+        "com.apple.MobileSMS": "Messages", "com.tinyspeck.slackmacgap": "Slack", "com.apple.mail": "Mail",
+        "com.microsoft.Outlook": "Microsoft Outlook", "net.whatsapp.WhatsApp": "WhatsApp", "ru.keepcoder.Telegram": "Telegram",
+        "org.whispersystems.signal-desktop": "Signal", "com.hnc.Discord": "Discord", "com.apple.Passwords": "Passwords",
+        "com.1password.1password": "1Password", "com.agilebits.onepassword7": "1Password 7", "com.bitwarden.desktop": "Bitwarden",
+        "com.apple.keychainaccess": "Keychain Access", "com.apple.systempreferences": "System Settings",
+        "us.zoom.xos": "Zoom", "com.microsoft.teams2": "Microsoft Teams", "com.microsoft.teams": "Microsoft Teams (classic)",
+        "com.apple.FaceTime": "FaceTime", "com.cisco.webexmeetingsapp": "Webex",
+    ]
+
     /// Apps where one window can hold many unrelated tabs, so allowing the whole app is risky.
     static let browsers: Set<String> = [
         "com.apple.Safari", "com.google.Chrome", "com.brave.Browser", "org.mozilla.firefox",

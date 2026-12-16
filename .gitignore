@@ -7,3 +7,4 @@ dist/
 .stversions/
 .syncthing.*
 *.tmp
+node_modules/

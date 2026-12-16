@@ -12,9 +12,9 @@ struct SetupStatus {
     var stageOn = false
     /// The stage is the fallback window rather than a display.
     var usesWindow = false
-    var shortcutAllow = true
-    var shortcutHide = true
-    var shortcutReveal = true
+    var shortcutAllow: Shortcut? = ShortcutAction.toggleWindow.defaultShortcut
+    var shortcutHide: Shortcut? = ShortcutAction.hide.defaultShortcut
+    var shortcutReveal: Shortcut? = ShortcutAction.toggleHidden.defaultShortcut
     var aspect = NSSize(width: 16, height: 9)
     var setupDone = false
     /// Where to resume, from settings.
@@ -268,9 +268,9 @@ final class SetupWindow: NSWindowController, NSWindowDelegate {
 
         case .rehearsal:
             heading.stringValue = "Put a window on stage"
-            if s.shortcutAllow {
-                rows.append(body("Click a window you’d like to share, then press ⌃⌥⌘W. It will be allowed until you quit Upstager."))
-                rows.append(keycaps(["⌃", "⌥", "⌘", "W"]))
+            if let key = s.shortcutAllow {
+                rows.append(body("Click a window you’d like to share, then press \(key.display). It will be allowed until you quit Upstager."))
+                rows.append(keycaps(key))
                 rows.append(caption("Or choose Allow This Window for This Session from the Upstager menu."))
             } else {
                 rows.append(body("Click a window you’d like to share, then choose Allow This Window for This Session from the Upstager menu. It will be allowed until you quit Upstager."))
@@ -292,9 +292,8 @@ final class SetupWindow: NSWindowController, NSWindowDelegate {
             rows.append(buttonRow([pageAction]))
             confirmShared.state = .off
             rows.append(confirmShared)
-            rows.append(caption(s.shortcutHide
-                ? "Need a moment? Press ⌃⌥⌘H to hide the stage instantly."
-                : "Need a moment? Choose Hide Stage from the Upstager menu."))
+            rows.append(caption(s.shortcutHide.map { "Need a moment? Press \($0.display) to hide the stage instantly." }
+                ?? "Need a moment? Choose Hide Stage from the Upstager menu."))
             embed(ShareIllustration(stage: stageView, usesWindow: s.usesWindow), width: 440, height: 150)
         }
         for r in rows { middle.addArrangedSubview(r) }
@@ -361,7 +360,7 @@ final class SetupWindow: NSWindowController, NSWindowDelegate {
                     switch reason {
                     case .manual:
                         setStatus("eye.slash", "Stage hidden", .systemPurple)
-                        tip(s.shortcutReveal ? "Press ⌃⌥⌘C to reveal it." : "Choose Reveal Stage from the Upstager menu.")
+                        tip(s.shortcutReveal.map { "Press \($0.display) to reveal it." } ?? "Choose Reveal Stage from the Upstager menu.")
                     case .secureInput:
                         setStatus("eye.slash", "Stage hidden — secure input active", .systemPurple)
                     case .locked:
@@ -449,8 +448,8 @@ final class SetupWindow: NSWindowController, NSWindowDelegate {
         return row
     }
 
-    private func keycaps(_ keys: [String]) -> NSView {
-        let caps: [NSView] = keys.map { key in
+    private func keycaps(_ shortcut: Shortcut) -> NSView {
+        let caps: [NSView] = shortcut.parts.map { key in
             let label = NSTextField(labelWithString: key)
             label.font = .systemFont(ofSize: 14, weight: .medium)
             label.alignment = .center
@@ -459,7 +458,8 @@ final class SetupWindow: NSWindowController, NSWindowDelegate {
             label.translatesAutoresizingMaskIntoConstraints = false
             box.addSubview(label)
             NSLayoutConstraint.activate([
-                box.widthAnchor.constraint(equalToConstant: 30),
+                box.widthAnchor.constraint(greaterThanOrEqualToConstant: 30),
+                box.widthAnchor.constraint(greaterThanOrEqualTo: label.widthAnchor, constant: 14),
                 box.heightAnchor.constraint(equalToConstant: 28),
                 label.centerXAnchor.constraint(equalTo: box.centerXAnchor),
                 label.centerYAnchor.constraint(equalTo: box.centerYAnchor),
@@ -470,7 +470,7 @@ final class SetupWindow: NSWindowController, NSWindowDelegate {
         row.spacing = 5
         row.setAccessibilityElement(true)
         row.setAccessibilityRole(.staticText)
-        row.setAccessibilityLabel("Control Option Command W")
+        row.setAccessibilityLabel(shortcut.spoken)
         return row
     }
 

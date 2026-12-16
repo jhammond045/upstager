@@ -41,6 +41,13 @@ enum Windows {
         return .none
     }
 
+    /// Every ordinary on-screen window of other apps, front to back.
+    static func all() -> [WindowInfo] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        return list.compactMap(parse).filter { $0.pid != ownPID }
+    }
+
     /// Fresh information for one window, or nil once it has closed or left the screen.
     static func lookup(_ id: CGWindowID) -> WindowInfo? {
         let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []

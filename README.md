@@ -66,7 +66,12 @@ You can reopen it any time from **How to Share…** in the menu.
 - **Crossfades** between windows (Quick by default, or off). Fades are off while Reduce Motion is on.
 - **Pin** the live window to keep it on stage while you work elsewhere.
 - **Hide** instantly with a viewer-friendly card: "Starting soon" before you begin, "Back in a moment" while hidden.
+- **Your own cards:** write the title and a subtitle for each card ("Back at 2:15"), and pick a background: the stage, a solid colour or your own image.
 - A **preview** panel and a **live outline** so you always know what's on stage.
+- **Presentation looks:** frame the window with a margin, rounded corners and a drop shadow, over a colour, a gradient or your own image, like a slide.
+
+  <img alt="A window on stage with a margin, rounded corners and a shadow, over a gradient" src="docs/images/look-example.png" width="560">
+
 
 **Privacy by default**
 - Only windows and apps you allow can appear. Messaging and mail apps, password managers, System Settings and call apps are blocked by default.
@@ -78,13 +83,23 @@ You can reopen it any time from **How to Share…** in the menu.
 **Fits your setup**
 - Stage sizes: 720p, 1080p (default), 1440p, 4K, 16:10, 4:3, ultrawide 21:9, or your own named custom sizes. Changing size keeps the same display, so the call keeps sharing it.
 - Leaves your real monitors alone: plugging displays in and out keeps your saved resolution and arrangement.
-- Global hotkeys, and `upstager://` URLs for Stream Deck, Raycast, Shortcuts and scripts.
+- Global shortcuts you can change to any keys, and a Settings window for everything else.
+- Built to be automated: a command-line tool, an **MCP server for AI agents**, and `upstager://` links for Stream Deck, Raycast and Shortcuts.
 - Universal app for Apple silicon and Intel. It lives in the menu bar, with no Dock icon.
 
 ## Install
 
-1. Download **Upstager-&lt;version&gt;.dmg** (or the .zip) from the [latest release](https://github.com/jhammond045/upstager/releases/latest).
+**Homebrew** (this also installs the `upstager` command):
+
+```sh
+brew install --cask jhammond045/tap/upstager
+```
+
+**Or download** it:
+1. Get **Upstager-&lt;version&gt;.dmg** (or the .zip) from the [latest release](https://github.com/jhammond045/upstager/releases/latest).
 2. Drag **Upstager** to your Applications folder and open it.
+
+**Or let an agent install it:** `npx -y upstager install-app` installs the app into `~/Applications`, and `npx -y upstager mcp` does the same on first use.
 
 **Opening it the first time.** Upstager isn't signed with an Apple Developer ID or notarized yet, so macOS blocks it on first open.
 
@@ -103,9 +118,9 @@ Upstager lives in the menu bar. Its icon shows the stage state at a glance, with
 | ● red | Live | The allowed window |
 | ◆ blue | Pinned | The pinned window, whatever you focus |
 | ■ orange | Frozen | The last allowed frame, held still |
-| ◐ purple | Hidden | "Back in a moment" |
-| ▲ yellow | Capture problem | "Back in a moment" (retry from the menu) |
-| no mark | Ready | "Starting soon" |
+| ◐ purple | Hidden | The Hidden card ("Back in a moment") |
+| ▲ yellow | Capture problem | The Hidden card (retry from the menu) |
+| no mark | Ready | The Starting card ("Starting soon") |
 
 ### Keyboard shortcuts
 
@@ -118,22 +133,47 @@ Upstager lives in the menu bar. Its icon shows the stage state at a glance, with
 | <kbd>⌃⌥⌘A</kbd> | Always allow the focused app, or remove it from Allowed Apps |
 | <kbd>⌃⌥⌘V</kbd> | Show or hide the preview |
 
-If another app already uses one of these shortcuts, the menu tells you, and every action is also in the menu.
+Change any of them, or add shortcuts for turning the stage on and off and for opening Settings, in **Settings › Shortcuts**. If another app already uses a shortcut, both Settings and the menu tell you, and every action is also in the menu.
 
-### Automation
+### Settings
 
-Every key action is also a URL, for Stream Deck, Raycast, Shortcuts or scripts. For example: `open -g "upstager://hide"`.
+**Settings…** in the menu (<kbd>⌘,</kbd> while it's open) has seven tabs:
+- **General:** stage on or off, open at login, switch delay, transition, preview and outline.
+- **Stage Size:** built-in sizes, plus custom sizes with the pixel size worked out as you type.
+- **Presentation:** margin, corner radius, shadow and background (black, a colour, a gradient or an image), previewed as you change them.
+- **Sharing Rules:** what can go on stage, plus allowed and blocked apps and this session's window exceptions.
+- **Cards:** what viewers see between windows, previewed as you type.
+- **Shortcuts:** click and press new keys.
+- **Automation:** turn control by scripts and agents on or off, install the command-line tool, and copy the MCP setup.
 
-| URL | Does |
-|---|---|
-| `upstager://hide`, `upstager://reveal` | Hide or reveal the stage |
-| `upstager://curtain`, `/on`, `/off` | Toggle, hide or reveal |
-| `upstager://pin` | Toggle pin |
-| `upstager://preview` | Toggle the preview |
-| `upstager://stage` | Turn the stage display on or off |
-| `upstager://preset/<name>` | Stage size: `720p`, `1080p`, `1440p`, `4k`, `16x10`, `4x3`, `ultrawide`, or a custom size's name |
-| `upstager://delay/<seconds>` | Window switch delay |
-| `upstager://fade/<seconds>` | Transition length |
+<table>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-presentation-dark.png"><img alt="Settings: Presentation" src="docs/images/settings-presentation-light.png"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-cards-dark.png"><img alt="Settings: Cards" src="docs/images/settings-cards-light.png"></picture></td>
+</tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-shortcuts-dark.png"><img alt="Settings: Shortcuts" src="docs/images/settings-shortcuts-light.png"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-automation-dark.png"><img alt="Settings: Automation" src="docs/images/settings-automation-light.png"></picture></td>
+</tr>
+</table>
+
+### Automation and AI agents
+
+Upstager can be driven entirely by scripts and agents. Anything you can do in the menu or Settings, they can do: put a particular window on stage, hide, change the cards, change any setting, or take a snapshot of exactly what viewers see.
+
+```sh
+upstager windows --app Keynote     # find the window
+upstager show 4821 --allow         # put it on stage, pinned
+upstager card hidden "Back at 2:15"
+upstager hide
+upstager snapshot ~/Desktop/stage.png
+```
+
+- **AI agents:** Upstager is an MCP server. To add it to Claude Code, run `claude mcp add upstager -- npx -y upstager mcp`, or install the plugin (MCP server and skill) with `/plugin marketplace add jhammond045/upstager` and then `/plugin install upstager@upstager`. Then you can ask, for example, "put my Keynote window on stage on a gradient with a shadow, and show me what viewers see". It's also listed in the MCP Registry as `io.github.jhammond045/upstager`. Agents can start from [llms.txt](llms.txt).
+- **Command line:** the `upstager` tool prints JSON, and starts Upstager if it isn't running. To install it, use **Settings › Automation**.
+- **Links:** for Stream Deck, Raycast and Shortcuts, every command also works as a link, such as `open -g "upstager://hide"`. The older `upstager://curtain`, `pin`, `preset/<name>`, `delay/<s>` and `fade/<s>` links still work.
+
+[**The automation guide**](docs/AUTOMATION.md) lists every command and setting, and documents the socket for your own programs.
 
 ## Privacy and safety, precisely
 
@@ -143,6 +183,7 @@ Upstager is built so that the stage only ever shows what you meant to show. Here
 - **One window by default.** The capture contains a single window and nothing over it. **Include Menus and Dialogs** (in Sharing Rules) widens it to the app's menus, popovers and sheets. It asks first, because other windows that app opens over the shared one can then appear too.
 - **Presenter-only extras.** Upstager's preview, outline and on-screen messages ask macOS not to be captured, but macOS doesn't guarantee it. That's another reason to share only the stage.
 - **Rules you can see.** A window you allow or block for this session overrides app rules. For apps, block beats allow. The looser **All Apps Mode** puts everything not blocked on stage. It asks first, and stays labelled in the menu and preview while it's on.
+- **Automation stays on your Mac.** Scripts and agents reach Upstager through a socket that only your user account can open, never over the network. They still have to allow a window before showing it, and blocked apps need an explicit `force`. To turn it off, use **Settings › Automation**.
 - **Local only.** Upstager doesn't connect to the network. Your windows are captured and drawn on your Mac and go nowhere else.
 
 ## Requirements and limitations

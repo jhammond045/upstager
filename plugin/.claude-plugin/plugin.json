@@ -1,0 +1,10 @@
+{
+  "name": "upstager",
+  "description": "Drive Upstager, the macOS screen-sharing stage, from Claude: put windows on stage, hide, set cards and looks, snapshot what viewers see.",
+  "version": "0.2.0",
+  "author": { "name": "Jacob Hammond", "url": "https://github.com/jhammond045" },
+  "homepage": "https://github.com/jhammond045/upstager",
+  "repository": "https://github.com/jhammond045/upstager",
+  "license": "MIT",
+  "keywords": ["macos", "screen-sharing", "mcp"]
+}

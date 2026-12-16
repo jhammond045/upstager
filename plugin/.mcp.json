@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "upstager": {
+      "command": "npx",
+      "args": ["-y", "upstager", "mcp"]
+    }
+  }
+}

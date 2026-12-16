@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jhammond045/upstager",
+  "title": "Upstager",
+  "description": "Drive the macOS screen-sharing stage: show windows, hide, set cards and looks, see what viewers see.",
+  "repository": { "url": "https://github.com/jhammond045/upstager", "source": "github" },
+  "websiteUrl": "https://github.com/jhammond045/upstager",
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "upstager",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}

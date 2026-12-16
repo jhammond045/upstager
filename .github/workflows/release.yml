@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write  # npm provenance
 
 concurrency:
   group: release-${{ github.ref }}
@@ -20,6 +21,10 @@ concurrency:
 jobs:
   release:
     runs-on: macos-15
+    env:
+      # Optional. Without them the release is still published; the tap and npm are skipped.
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,7 +65,13 @@ jobs:
           cat > notes.md <<NOTES
           ## Install
 
-          Download **Upstager-${VERSION}.dmg** (or the .zip), then drag Upstager to Applications. It runs on macOS 14 or later, on Apple silicon and Intel.
+          \`\`\`
+          brew install --cask jhammond045/tap/upstager
+          \`\`\`
+
+          Or download **Upstager-${VERSION}.dmg** (or the .zip), then drag Upstager to Applications. It runs on macOS 14 or later, on Apple silicon and Intel.
+
+          For AI agents: \`npx -y upstager mcp\` is an MCP server (it installs the app if needed). See [AUTOMATION.md](https://github.com/jhammond045/upstager/blob/main/docs/AUTOMATION.md).
 
           Upstager isn't signed with an Apple Developer ID yet, so macOS blocks it the first time. Open **System Settings → Privacy & Security** and click **Open Anyway**. Or run:
 
@@ -79,3 +90,26 @@ jobs:
           else
             gh release create "$TAG" dist/Upstager-*.zip dist/Upstager-*.dmg dist/SHA256SUMS.txt --target "$GITHUB_SHA" "${flags[@]}"
           fi
+
+      - name: Update the Homebrew tap
+        if: env.TAP_TOKEN != '' && steps.version.outputs.prerelease == 'false'
+        run: |
+          sha=$(awk -v f="Upstager-${{ steps.version.outputs.version }}.zip" '$2 == f { print $1 }' dist/SHA256SUMS.txt)
+          scripts/update-tap.sh "${{ steps.version.outputs.version }}" "$sha"
+
+      - uses: actions/setup-node@v4
+        if: env.NPM_TOKEN != ''
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Publish to npm
+        if: env.NPM_TOKEN != ''
+        working-directory: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm version "${{ steps.version.outputs.version }}" --no-git-tag-version --allow-same-version
+          tag=latest
+          [ "${{ steps.version.outputs.prerelease }}" = true ] && tag=next
+          npm publish --access public --provenance --tag "$tag"

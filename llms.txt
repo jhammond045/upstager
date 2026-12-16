@@ -1,0 +1,26 @@
+# Upstager
+
+> A macOS menu-bar app (macOS 14 or later) for screen sharing in video calls. It mirrors only the windows you allow onto a virtual display named "Upstager Stage", which you share in Zoom, Meet or Teams instead of your screen. Everything it does can be controlled by scripts and AI agents, through a command-line tool and an MCP server.
+
+Viewers see either the allowed window that has focus (or a pinned one) or a card. The Starting card shows before anything is live and the Hidden card while the stage is covered. The window can sit on a background with a margin, rounded corners and a shadow. Hiding is instant. A password field, a locked screen or a blocked window keeps the stage covered automatically.
+
+## Install
+
+- Homebrew: `brew install --cask jhammond045/tap/upstager` installs the app and links the `upstager` command.
+- npm: `npx -y upstager <command>` runs the command-line tool, and installs the app into ~/Applications on first use.
+- Download: https://github.com/jhammond045/upstager/releases/latest (.dmg or .zip)
+- Claude Code plugin, with the MCP server and a skill: `/plugin marketplace add jhammond045/upstager`, then `/plugin install upstager@upstager`
+
+## Use from an agent
+
+- MCP server: run `npx -y upstager mcp` or `upstager mcp` over stdio. To add it to Claude Code: `claude mcp add upstager -- npx -y upstager mcp`
+- Command line: `upstager status`, `upstager windows`, `upstager show <id> --allow`, `upstager hide`, `upstager set <key> <value>`, `upstager snapshot [path]`. Each prints JSON.
+- Start with `status`. If `screenRecordingPermission` is false, ask the user to grant it (`upstager open setup`).
+- Don't show, allow or reveal anything the user didn't ask for: people in the call may be watching.
+
+## Docs
+
+- [Automation guide](https://github.com/jhammond045/upstager/blob/main/docs/AUTOMATION.md): every command and setting key, MCP setup, URLs and the socket protocol
+- [README](https://github.com/jhammond045/upstager/blob/main/README.md): features, privacy model and FAQ
+- [Agent skill](https://github.com/jhammond045/upstager/blob/main/plugin/skills/upstager/SKILL.md): a short working guide for agents
+- [Developing](https://github.com/jhammond045/upstager/blob/main/docs/DEVELOPMENT.md): building from source and the code layout

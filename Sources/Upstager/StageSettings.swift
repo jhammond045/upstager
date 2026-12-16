@@ -81,6 +81,12 @@ final class StageSettings {
     var setupPage: Int { didSet { defaults.set(setupPage, forKey: "setupPage") } }
     /// The system permission prompt has been shown once (it never shows twice).
     var permissionRequested: Bool { didSet { defaults.set(permissionRequested, forKey: "permissionRequested") } }
+    /// Scripts, the command-line tool and agents may control Upstager through a private socket.
+    var automationEnabled: Bool { didSet { defaults.set(automationEnabled, forKey: "automationEnabled") } }
+    var look: StageLook { didSet { if let data = try? JSONEncoder().encode(look) { defaults.set(data, forKey: "look") } } }
+    var cards: CardStyle { didSet { if let data = try? JSONEncoder().encode(cards) { defaults.set(data, forKey: "cards") } } }
+    /// Shortcut specs by action; "" means none. Actions not listed use their default.
+    private var shortcutSpecs: [String: String] { didSet { defaults.set(shortcutSpecs, forKey: "shortcuts") } }
 
     init() {
         defaults.register(defaults: [
@@ -89,6 +95,7 @@ final class StageSettings {
             "includeMenus": false,
             "setupDone": false,
             "stagePreset": StagePreset.defaultID,
+            "automationEnabled": true,
         ])
         switchDelay = defaults.double(forKey: "switchDelay")
         fadeDuration = defaults.double(forKey: "fadeDuration")
@@ -98,12 +105,40 @@ final class StageSettings {
         setupDeferred = defaults.bool(forKey: "setupDeferred")
         setupPage = defaults.integer(forKey: "setupPage")
         permissionRequested = defaults.bool(forKey: "permissionRequested")
+        automationEnabled = defaults.bool(forKey: "automationEnabled")
+        shortcutSpecs = defaults.dictionary(forKey: "shortcuts") as? [String: String] ?? [:]
+        if let data = defaults.data(forKey: "look"), let l = try? JSONDecoder().decode(StageLook.self, from: data) {
+            look = l
+        } else {
+            look = StageLook()
+        }
+        if let data = defaults.data(forKey: "cards"), let style = try? JSONDecoder().decode(CardStyle.self, from: data) {
+            cards = style
+        } else {
+            cards = CardStyle()
+        }
         if let data = defaults.data(forKey: "customPresets"),
            let list = try? JSONDecoder().decode([StagePreset].self, from: data) {
             customPresets = list
         } else {
             customPresets = []
         }
+    }
+
+    func shortcut(for action: ShortcutAction) -> Shortcut? {
+        guard let spec = shortcutSpecs[action.rawValue] else { return action.defaultShortcut }
+        return spec.isEmpty ? nil : Shortcut(spec: spec)
+    }
+
+    func setShortcut(_ shortcut: Shortcut?, for action: ShortcutAction) {
+        shortcutSpecs[action.rawValue] = shortcut?.spec ?? ""
+    }
+
+    func resetShortcuts() { shortcutSpecs = [:] }
+
+    /// The action already using this shortcut, if any.
+    func action(using shortcut: Shortcut, except: ShortcutAction? = nil) -> ShortcutAction? {
+        ShortcutAction.allCases.first { $0 != except && self.shortcut(for: $0) == shortcut }
     }
 
     var allPresets: [StagePreset] { StagePreset.builtIn + customPresets }

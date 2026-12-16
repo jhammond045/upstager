@@ -1,0 +1,42 @@
+{
+  "name": "upstager",
+  "version": "0.2.0",
+  "description": "Command-line tool and MCP server for Upstager, the macOS app that shares one stage in video calls and shows only the windows you choose. Installs the app on first use.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "macos",
+    "screen-sharing",
+    "video-calls",
+    "zoom",
+    "google-meet",
+    "teams",
+    "presentation",
+    "privacy",
+    "cli"
+  ],
+  "homepage": "https://github.com/jhammond045/upstager#readme",
+  "bugs": "https://github.com/jhammond045/upstager/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jhammond045/upstager.git",
+    "directory": "npm"
+  },
+  "license": "MIT",
+  "author": "Jacob Hammond",
+  "mcpName": "io.github.jhammond045/upstager",
+  "bin": {
+    "upstager": "bin/upstager.js"
+  },
+  "files": [
+    "bin/",
+    "README.md"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
