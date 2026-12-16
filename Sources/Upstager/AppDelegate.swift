@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var presetAspect: NSSize { NSSize(width: settings.preset.width, height: settings.preset.height) }
 
-    private func startStage() {
+    private func startStage(display ready: StageDisplay? = nil) {
         guard !stageOn else { return }
         resetPresentation()
         stageOn = true
@@ -175,12 +175,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         capture.maxPixels = CGSize(width: preset.pixelWidth, height: preset.pixelHeight)
         let view = StageView(frame: NSRect(x: 0, y: 0, width: preset.width, height: preset.height), isPreview: false)
         renderer.add(view)
-        if let display = StageDisplay(preset: preset) {
+        if let display = ready ?? StageDisplay(preset: preset) {
             stageDisplay = display
             placeStageWindow(view: view, attempt: 0)
         } else {
-            stageNotice = "Virtual display unavailable: share the “Upstager Stage” window instead."
+            stageNotice = "Stage display unavailable for now: share the “Upstager Stage” window, or wait while Upstager retries."
             stageWindow = StageWindow(view: view, screen: nil, aspect: presetAspect)
+            retryStageDisplay()
         }
         refresh()
         reevaluate()
@@ -230,6 +231,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         revoked = false
         captureError = nil
         candidateKey = nil
+    }
+
+    private var displayRetry: Timer?
+
+    /// Creating the display can fail for a while, e.g. while displays sleep macOS keeps the
+    /// previous run's stage until they wake. Keep trying, and switch over once it works.
+    private func retryStageDisplay() {
+        guard displayRetry == nil else { return }
+        var attempts = 0
+        displayRetry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self, self.stageOn, self.stageDisplay == nil, attempts < 200 else {
+                    timer.invalidate()
+                    self?.displayRetry = nil
+                    return
+                }
+                attempts += 1
+                guard let display = StageDisplay(preset: self.settings.preset) else { return }
+                timer.invalidate()
+                self.displayRetry = nil
+                log("stage display available after \(attempts) retries; leaving the fallback window")
+                self.stopStage()
+                self.startStage(display: display)
+            }
+        }
     }
 
     /// The real displays last seen, to notice monitors being plugged in or out.
