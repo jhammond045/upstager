@@ -9,6 +9,10 @@ on:
       version:
         description: "Version to release, e.g. 0.2.0 (tag v<version> is created)"
         required: true
+      runner:
+        description: "macOS runner image, if macos-15 is short of capacity"
+        required: false
+        default: macos-15
 
 permissions:
   contents: write
@@ -20,7 +24,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: ${{ github.event.inputs.runner || 'macos-15' }}
     env:
       # Optional. Without them the release is still published; the tap and npm are skipped.
       TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
