@@ -1,228 +1,281 @@
 <p align="center">
-  <img src="docs/images/logo.png" alt="Upstager" width="520">
-</p>
-
-<p align="center">
-  <strong>Share one stage. Show only what you choose.</strong><br>
-  A macOS menu-bar app that makes screen sharing on video calls calm, private and seamless.
-</p>
-
-<p align="center">
-  <a href="https://github.com/jhammond045/upstager/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/jhammond045/upstager?label=download&sort=semver"></a>
-  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple">
-  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-blue">
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/jhammond045/upstager"></a>
-</p>
-
----
-
-## Screen sharing is clunkier than it should be
-
-You're presenting. You need to check a message, grab a link or switch to another window, and suddenly everyone on the call sees your app switcher, your Dock, a notification preview or a private tab. So you stop sharing, rearrange things and share again while people wait.
-
-Sharing a single window avoids some of that, but every switch means stopping and re-picking in your call app. Sharing the whole screen shows everything.
-
-## Upstager gives your call a stage
-
-Upstager adds a virtual display called **Upstager Stage**. You share it once at the start of the call, in Zoom, Google Meet, Microsoft Teams or anything else that can share a display. Then you just work.
-
-- **Only the windows you allow go on stage.** Focus an allowed window and it appears on the stage, after a short, configurable delay and with a soft crossfade.
-- **Everything else stays private.** Switch to Slack, mail or the app switcher and the stage holds the last allowed picture. Viewers never see the switch.
-- **Exactly one window, nothing around it.** By default Upstager captures a single window: no Dock, menu bar, notifications or app switcher, not even the same app's other windows.
-- **Hides itself when it matters.** The stage covers itself automatically while you type a password in a secure field, while the screen is locked and while the display sleeps.
-- **Never stop sharing again.** Hide the stage in an instant, show a "Back in a moment" card, then reveal it with a keystroke. The call keeps sharing the stage throughout.
-
-<p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-welcome-dark.png">
-    <img src="docs/images/walkthrough-welcome-light.png" alt="The Upstager welcome screen: one chosen window shown alone on the stage" width="640">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/icon.png">
+    <img src="docs/images/logo.png" alt="Upstager" height="120">
   </picture>
+</p>
+
+<p align="center">
+  <strong>Share one stage. Switch windows without interrupting the call.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/jhammond045/upstager/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/jhammond045/upstager?label=download&amp;sort=semver"></a>
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/jhammond045/upstager"></a>
+</p>
+
+You're presenting slides and the link to your demo is in a private message. Share your whole screen and everyone can see your app switcher, Dock, notifications and private windows. Share just the slides and you may have to stop sharing and start again to show the demo.
+
+**Upstager** is a macOS menu-bar app that adds a virtual display called **Upstager Stage**. Share it once per call. As you switch windows, only the ones you allow go live. While you check that message, the audience still sees your last slide. Switch to an allowed demo window and it takes its place.
+
+By default, Upstager also covers the stage when macOS signals secure input during password entry, when you lock your Mac or when the display sleeps.
+
+[**Download Upstager for Mac**](https://github.com/jhammond045/upstager/releases/latest) · [Install instructions](#install) · [Privacy and safety](#privacy-and-safety)
+
+## What you can do during a call
+
+- **See what you're sharing.** A floating preview shows the stage, and an outline marks the live window on your desktop.
+- **Keep a demo running.** Pin a window so it keeps updating while you read your notes.
+- **Skip the quick detours.** A half-second delay gives you time to pass over another allowed window. Adjust the delay and crossfade in Settings. Reduce Motion turns fades off.
+- **Take a break.** Hide the stage with one shortcut. Customize the “Back in a moment” card with a return time or your own image.
+- **Frame your presentation.** Add a margin, rounded corners and a shadow over a color, gradient or image.
+
+<p align="center">
+  <img src="docs/images/look-example.png" width="600" alt="Sample stage with a window framed by a blue gradient and a soft shadow">
 </p>
 
 ## How it works
 
-1. **Share Upstager Stage** in your video call, once. It appears in the sharing picker like any other display.
-2. **Allow a window.** Click a window you're happy to show and press <kbd>⌃⌥⌘W</kbd>, or choose it from the menu bar.
-3. **Work normally.** Your windows stay where they are. Upstager follows your focus and puts allowed windows on the stage; everything else stays off it.
+1. **Choose your windows.** Focus your slides and press <kbd>⌃⌥⌘W</kbd> (Control–Option–Command–W). Do the same for your demo window. Both stay where they are on your Mac.
+2. **Share the stage.** In Zoom, Google Meet, Microsoft Teams or another call app, open the screen sharing picker and select the **Upstager Stage** display.
+3. **Switch as usual.** Focus either window to put it on stage. Switch to an unapproved window and the stage freezes until you return to an allowed one.
 
-A red outline shows which window is live, and a small floating preview shows exactly what viewers see. Neither is meant to be captured.
+## Screenshots
 
-## A guided first run
+The first-run walkthrough takes you from granting permission to rehearsing with a real window. You can try the switch before anyone joins the call.
 
-The first time you open Upstager, a short walkthrough explains what it does, asks for screen recording permission, and lets you rehearse. You watch a real window appear on a miniature stage, switch away, and see the stage hold steady. Then it shows you exactly what to pick in your call's sharing picker.
-
-| | |
-|---|---|
-| ![Welcome](docs/images/walkthrough-welcome-light.png) | ![Allow screen recording](docs/images/walkthrough-permission-light.png) |
-| ![Put a window on stage](docs/images/walkthrough-rehearsal-light.png) | ![Share Upstager Stage](docs/images/walkthrough-share-light.png) |
-
-You can reopen it any time from **How to Share…** in the menu.
-
-## Features
-
-**Presenting**
-- Follows your focus: allowed windows go live, anything else freezes the last allowed frame.
-- **Window switch delay** (default 0.5 s) so a quick glance at another window doesn't flash onto the stage.
-- **Crossfades** between windows (Quick by default, or off). Fades are off while Reduce Motion is on.
-- **Pin** the live window to keep it on stage while you work elsewhere.
-- **Hide** instantly with a viewer-friendly card: "Starting soon" before you begin, "Back in a moment" while hidden.
-- **Your own cards:** write the title and a subtitle for each card ("Back at 2:15"), and pick a background: the stage, a solid colour or your own image.
-- A **preview** panel and a **live outline** so you always know what's on stage.
-- **Presentation looks:** frame the window with a margin, rounded corners and a drop shadow, over a colour, a gradient or your own image, like a slide.
-
-  <img alt="A window on stage with a margin, rounded corners and a shadow, over a gradient" src="docs/images/look-example.png" width="560">
-
-
-**Privacy by default**
-- Only windows and apps you allow can appear. Messaging and mail apps, password managers, System Settings and call apps are blocked by default.
-- Allow a single window for this session, or always allow an app. Browsers and blocked apps ask before being allowed wholesale.
-- Blocking something that's on stage covers the stage immediately and discards every picture of it, even when pinned.
-- Automatic curtain during secure input, screen lock and display sleep.
-- Confirmations that would widen what can appear on stage default to **Cancel**.
-
-**Fits your setup**
-- Stage sizes: 720p, 1080p (default), 1440p, 4K, 16:10, 4:3, ultrawide 21:9, or your own named custom sizes. Changing size keeps the same display, so the call keeps sharing it.
-- Leaves your real monitors alone: plugging displays in and out keeps your saved resolution and arrangement.
-- Global shortcuts you can change to any keys, and a Settings window for everything else.
-- Built to be automated: a command-line tool, an **MCP server for AI agents**, and `upstager://` links for Stream Deck, Raycast and Shortcuts.
-- Universal app for Apple silicon and Intel. It lives in the menu bar, with no Dock icon.
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-welcome-dark.png"><img src="docs/images/walkthrough-welcome-light.png" alt="Welcome page showing how a chosen window appears on stage"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-permission-dark.png"><img src="docs/images/walkthrough-permission-light.png" alt="Screen Recording permission request and System Settings controls"></picture></td>
+</tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-rehearsal-dark.png"><img src="docs/images/walkthrough-rehearsal-light.png" alt="Rehearsal with the shortcut to allow a window and a miniature stage"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-share-dark.png"><img src="docs/images/walkthrough-share-light.png" alt="Sharing instructions showing which display to select in the call"></picture></td>
+</tr>
+</table>
 
 ## Install
 
-**Homebrew** (this also installs the `upstager` command):
+With [Homebrew](https://brew.sh), which also installs the `upstager` command:
 
 ```sh
 brew install --cask jhammond045/tap/upstager
 ```
 
-**Or download** it:
-1. Get **Upstager-&lt;version&gt;.dmg** (or the .zip) from the [latest release](https://github.com/jhammond045/upstager/releases/latest).
-2. Drag **Upstager** to your Applications folder and open it.
+Or install it by hand:
 
-**Or let an agent install it:** `npx -y upstager install-app` installs the app into `~/Applications`, and `npx -y upstager mcp` does the same on first use.
+1. Download `Upstager-<version>.dmg` or `Upstager-<version>.zip` from [GitHub Releases](https://github.com/jhammond045/upstager/releases/latest). Both contain the same universal app for Apple silicon and Intel.
+2. Open the disk image or unzip the archive. Drag `Upstager.app` to `/Applications`.
+3. Open Upstager from Applications. macOS will block the first launch because releases are signed ad hoc, without an Apple Developer ID or Apple notarization.
 
-**Opening it the first time.** Upstager isn't signed with an Apple Developer ID or notarized yet, so macOS blocks it on first open.
+Only continue if you trust the download. [Apple explains the warning and how to open the app](https://support.apple.com/en-us/102445).
 
-- **macOS 15 and later:** open **System Settings → Privacy & Security**, scroll down to the message about Upstager and click **Open Anyway**, then **Open**.
-- **macOS 14:** Control-click Upstager in Applications, choose **Open**, then **Open** again.
-- **Or, in Terminal:** `xattr -dr com.apple.quarantine /Applications/Upstager.app`
+- **macOS 15 and later** — Go to **System Settings → Privacy & Security**. Find the Upstager message, click **Open Anyway**, then **Open**.
+- **macOS 14** — You can also Control-click Upstager in Applications, choose **Open**, then click **Open** again.
 
-**Screen recording permission.** Upstager needs permission to show your chosen windows on the stage, and the walkthrough asks for it. Because releases aren't Developer ID signed, macOS may ask again after an update. If the stage stays empty, turn Upstager off and on in **System Settings → Privacy & Security → Screen & System Audio Recording**, then reopen it.
+<details>
+<summary>Terminal alternative for a trusted download</summary>
+
+This removes the quarantine flag from the installed app. Open Upstager again afterward.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Upstager.app
+```
+
+</details>
+
+For an agent setup, `npx -y upstager install-app` installs the app in your user Applications folder. The MCP server can also install it on first use.
+
+## First run
+
+1. Choose **Allow Screen Recording…** in the walkthrough. Enable Upstager in [Screen & System Audio Recording](https://support.apple.com/guide/mac-help/control-access-screen-system-audio-recording-mchld6aa7d23/mac), then quit and reopen the app when prompted.
+2. Rehearse with a window you're comfortable sharing. Click it and press <kbd>⌃⌥⌘W</kbd>, or choose **Allow This Window for This Session** in the menu bar. Check the miniature stage, then switch to another window to see the frame hold.
+3. Select **Upstager Stage** in your call app and check its sharing preview. You can revisit the instructions from **How to Share…** in the Upstager menu.
+
+**After an update**, macOS may request Screen Recording permission again because the app lacks a stable Developer ID signature. If an allowed window stays blank, turn Upstager off and back on in **System Settings → Privacy & Security → Screen & System Audio Recording**, then reopen Upstager.
 
 ## Everyday use
 
-Upstager lives in the menu bar. Its icon shows the stage state at a glance, with a different shape for each state, so you don't have to rely on colour:
+Upstager lives in the menu bar and has no Dock icon. The symbol beside the spotlights tells you what's happening.
 
-| Menu bar | Meaning | Viewers see |
-|---|---|---|
-| ● red | Live | The allowed window |
-| ◆ blue | Pinned | The pinned window, whatever you focus |
-| ■ orange | Frozen | The last allowed frame, held still |
-| ◐ purple | Hidden | The Hidden card ("Back in a moment") |
-| ▲ yellow | Capture problem | The Hidden card (retry from the menu) |
-| no mark | Ready | The Starting card ("Starting soon") |
+| Menu bar | What viewers see |
+| --- | --- |
+| ● Red | A live window, or a transition to the next one |
+| ◆ Blue | A pinned window that keeps updating as you work elsewhere |
+| ■ Orange | A frozen copy of the last allowed frame |
+| ◐ Purple | The Hidden card, “Back in a moment” by default |
+| ▲ Yellow | The Hidden card after a capture error. Choose **Retry Capture** in the menu. |
+| No mark | The “Starting soon” card when ready, or no output if the stage is off |
 
 ### Keyboard shortcuts
 
-| Shortcut | Action |
-|---|---|
-| <kbd>⌃⌥⌘C</kbd> | Hide or reveal the stage (hiding is instant) |
-| <kbd>⌃⌥⌘H</kbd> | Hide only. Pressing it again never reveals |
-| <kbd>⌃⌥⌘P</kbd> | Pin the live window, or unpin |
-| <kbd>⌃⌥⌘W</kbd> | Allow or block the focused window for this session |
-| <kbd>⌃⌥⌘A</kbd> | Always allow the focused app, or remove it from Allowed Apps |
-| <kbd>⌃⌥⌘V</kbd> | Show or hide the preview |
+These defaults work across apps. Each starts with Control, Option and Command.
 
-Change any of them, or add shortcuts for turning the stage on and off and for opening Settings, in **Settings › Shortcuts**. If another app already uses a shortcut, both Settings and the menu tell you, and every action is also in the menu.
+| Shortcut | Action |
+| --- | --- |
+| <kbd>⌃⌥⌘W</kbd> | Allow or block the focused window until you quit Upstager |
+| <kbd>⌃⌥⌘A</kbd> | Always allow the focused app, or remove it from Allowed Apps |
+| <kbd>⌃⌥⌘P</kbd> | Pin the live window or return to following focus |
+| <kbd>⌃⌥⌘H</kbd> | Hide immediately. Pressing it again keeps the stage hidden. |
+| <kbd>⌃⌥⌘C</kbd> | Toggle between hiding and revealing the stage |
+| <kbd>⌃⌥⌘V</kbd> | Show or hide your preview |
+
+Change these in **Settings → Shortcuts**. You can also assign keys to open Settings or turn the stage on and off. For a break during a call, use **Hide Stage** so your call stays connected to the display.
 
 ### Settings
 
-**Settings…** in the menu (<kbd>⌘,</kbd> while it's open) has seven tabs:
-- **General:** stage on or off, open at login, switch delay, transition, preview and outline.
-- **Stage Size:** built-in sizes, plus custom sizes with the pixel size worked out as you type.
-- **Presentation:** margin, corner radius, shadow and background (black, a colour, a gradient or an image), previewed as you change them.
-- **Sharing Rules:** what can go on stage, plus allowed and blocked apps and this session's window exceptions.
-- **Cards:** what viewers see between windows, previewed as you type.
-- **Shortcuts:** click and press new keys.
-- **Automation:** turn control by scripts and agents on or off, install the command-line tool, and copy the MCP setup.
+Choose **Settings…** in the menu. It has seven tabs:
+
+- **General:** stage on or off, open at login, switch delay, crossfade, preview and outline.
+- **Stage Size:** built-in sizes, plus named custom sizes.
+- **Presentation:** margin, corner radius, shadow and background (black, a color, a gradient or an image).
+- **Sharing Rules:** what can go on stage, allowed and blocked apps, and this session's window exceptions.
+- **Cards:** the title, subtitle and background of the “Starting soon” and “Back in a moment” cards.
+- **Shortcuts:** click a shortcut and press new keys.
+- **Automation:** control by scripts and agents, the command-line tool and the MCP setup.
+
+<details>
+<summary>Explore presentation, card, shortcut and automation settings</summary>
 
 <table>
 <tr>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-presentation-dark.png"><img alt="Settings: Presentation" src="docs/images/settings-presentation-light.png"></picture></td>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-cards-dark.png"><img alt="Settings: Cards" src="docs/images/settings-cards-light.png"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-presentation-dark.png"><img alt="Settings for Presentation" src="docs/images/settings-presentation-light.png"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-cards-dark.png"><img alt="Settings for Cards" src="docs/images/settings-cards-light.png"></picture></td>
 </tr>
 <tr>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-shortcuts-dark.png"><img alt="Settings: Shortcuts" src="docs/images/settings-shortcuts-light.png"></picture></td>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-automation-dark.png"><img alt="Settings: Automation" src="docs/images/settings-automation-light.png"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-shortcuts-dark.png"><img alt="Settings for Shortcuts" src="docs/images/settings-shortcuts-light.png"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-automation-dark.png"><img alt="Settings for Automation" src="docs/images/settings-automation-light.png"></picture></td>
 </tr>
 </table>
 
-### Automation and AI agents
+</details>
 
-Upstager can be driven entirely by scripts and agents. Anything you can do in the menu or Settings, they can do: put a particular window on stage, hide, change the cards, change any setting, or take a snapshot of exactly what viewers see.
+## Privacy and safety
+
+> [!IMPORTANT]
+> **Share only Upstager Stage.** Sharing your physical display exposes everything on it. The preview, outline and brief on-screen messages (toasts) ask macOS to exclude them from capture. macOS doesn't guarantee that other apps will honor the request.
+
+**Upstager captures exactly one window by default.** The Dock, app switcher, system notification banners and other windows stay out of that capture. Anything drawn *inside* the allowed window can appear, including in-app messages and any tab you open there. For browser demos, put the tabs you plan to show in a separate window.
+
+**Freezing leaves the last frame visible.** If you want that picture gone, press <kbd>⌃⌥⌘H</kbd> before switching away. When you hide manually, your preview stays slightly transparent so you can check what's underneath. Viewers see an opaque card. Blocking the window on stage covers it and discards its stored frames, even if it's pinned.
+
+**Automatic hiding depends on macOS signals.** The password safeguard uses Secure Input. A field that doesn't activate Secure Input won't trigger it. A manual reveal leaves automatic protection in place during secure input, screen lock and display sleep.
+
+### Sharing rules
+
+Review **Settings → Sharing Rules** before widening access.
+
+- Window rules last until Upstager quits and take priority over saved app rules. Among app rules, blocking wins. The default blocks include Messages, Slack, Mail, 1Password, System Settings and several call apps.
+- **Always Allow** makes an app's other windows eligible too. Upstager asks for confirmation before you allow a recognized browser or a blocked app. In **All Apps Mode**, any unblocked window can go live when focused.
+- **Include Menus and Dialogs** captures the app within the shared window's rectangle. That can include sheets, popovers and new windows from the same app that overlap it.
+
+Upstager draws the stage locally. Your call app sends it to the meeting. The [local diagnostic log](docs/DEVELOPMENT.md#logs) can include window titles. Automation tools can change sharing rules, list windows and save stage snapshots, so give access only to tools you trust.
+
+## Stage sizes
+
+Choose **Settings → Stage Size** to switch sizes without replacing the virtual display. The default is **1080p HD**. The dimensions below are in points. At 2×, each dimension uses twice as many pixels.
+
+| Preset | Size in points | Scale | URL preset ID |
+| --- | ---: | ---: | --- |
+| 720p | 1280 × 720 | 1× | `720p` |
+| 1080p HD | 1920 × 1080 | 1× | `1080p` |
+| 1440p QHD | 2560 × 1440 | 2× | `1440p` |
+| 4K UHD | 3840 × 2160 | 1× | `4k` |
+| 16:10 | 1920 × 1200 | 2× | `16x10` |
+| 4:3 | 1600 × 1200 | 2× | `4x3` |
+| Ultrawide 21:9 | 2560 × 1080 | 2× | `ultrawide` |
+
+You can save named custom sizes from 640 × 360 points up to 7680 × 4320 pixels. Settings shows the resulting pixel size as you type.
+
+## URL automation
+
+Use `upstager://` links in Shortcuts, Raycast or Stream Deck. For example, assign `upstager://hide` to a break button. You can press it twice without accidentally revealing the stage.
+
+| URL | Action |
+| --- | --- |
+| `upstager://hide` | Cover the stage |
+| `upstager://reveal` | Remove the manual cover |
+| `upstager://toggle-hidden` | Toggle the manual cover |
+| `upstager://pin` | Toggle pinning the live window |
+| `upstager://follow` | Resume following focus |
+| `upstager://preview` | Toggle the floating preview |
+| `upstager://preset/1080p` | Select a size by ID or name |
+| `upstager://delay/0.5` | Wait half a second before switching windows |
+| `upstager://fade/0.2` | Set a 0.2-second crossfade. Use `0` to disable fades. |
+
+From Terminal, use `open -g "upstager://hide"` to keep your current app in focus. Only open links you trust. **Settings → Automation** controls access to the local socket used by the command-line tool and MCP server. The app handles URL commands separately, even when the socket is off.
+
+### Command line and AI agents
+
+Scripts and agents can do anything you can do in the menu or Settings: put a particular window on stage, hide and reveal, change sharing rules, cards, looks, shortcuts and stage sizes, and save a snapshot of exactly what viewers see.
 
 ```sh
-upstager windows --app Keynote     # find the window
-upstager show 4821 --allow         # put it on stage, pinned
-upstager card hidden "Back at 2:15"
-upstager hide
-upstager snapshot ~/Desktop/stage.png
+upstager status                # what's live, and why
+upstager windows               # windows that could go on stage
+upstager show 1234 --allow     # put window 1234 on stage
+upstager hide                  # cover the stage
+upstager set look.margin 6     # frame the window with a 6% margin
+upstager snapshot stage.png    # save what viewers see
 ```
 
-- **AI agents:** Upstager is an MCP server. To add it to Claude Code, run `claude mcp add upstager -- npx -y upstager mcp`, or install the plugin (MCP server and skill) with `/plugin marketplace add jhammond045/upstager` and then `/plugin install upstager@upstager`. Then you can ask, for example, "put my Keynote window on stage on a gradient with a shadow, and show me what viewers see". It's also listed in the MCP Registry as `io.github.jhammond045/upstager`. Agents can start from [llms.txt](llms.txt).
-- **Command line:** the `upstager` tool prints JSON, and starts Upstager if it isn't running. To install it, use **Settings › Automation**.
-- **Links:** for Stream Deck, Raycast and Shortcuts, every command also works as a link, such as `open -g "upstager://hide"`. The older `upstager://curtain`, `pin`, `preset/<name>`, `delay/<s>` and `fade/<s>` links still work.
+Install the `upstager` command with Homebrew or from **Settings → Automation**, or run it as `npx -y upstager`.
 
-[**The automation guide**](docs/AUTOMATION.md) lists every command and setting, and documents the socket for your own programs.
+For AI agents, Upstager is also an MCP server:
 
-## Privacy and safety, precisely
+- **Claude Code:** `claude mcp add upstager -- npx -y upstager mcp`, or install the plugin with `/plugin marketplace add jhammond045/upstager`, then `/plugin install upstager@upstager`.
+- **Other MCP clients:** run `npx -y upstager mcp` over stdio. It's listed in the MCP Registry as `io.github.jhammond045/upstager`.
 
-Upstager is built so that the stage only ever shows what you meant to show. Here is exactly what that means.
+The [automation guide](docs/AUTOMATION.md) lists every command and setting. Agents can start from [llms.txt](llms.txt).
 
-- **Share the stage, not your whole screen.** Only Upstager Stage is protected. If you share your whole display instead, everything on it is visible as usual.
-- **One window by default.** The capture contains a single window and nothing over it. **Include Menus and Dialogs** (in Sharing Rules) widens it to the app's menus, popovers and sheets. It asks first, because other windows that app opens over the shared one can then appear too.
-- **Presenter-only extras.** Upstager's preview, outline and on-screen messages ask macOS not to be captured, but macOS doesn't guarantee it. That's another reason to share only the stage.
-- **Rules you can see.** A window you allow or block for this session overrides app rules. For apps, block beats allow. The looser **All Apps Mode** puts everything not blocked on stage. It asks first, and stays labelled in the menu and preview while it's on.
-- **Automation stays on your Mac.** Scripts and agents reach Upstager through a socket that only your user account can open, never over the network. They still have to allow a window before showing it, and blocked apps need an explicit `force`. To turn it off, use **Settings › Automation**.
-- **Local only.** Upstager doesn't connect to the network. Your windows are captured and drawn on your Mac and go nowhere else.
+## Requirements
 
-## Requirements and limitations
+- macOS 14 Sonoma or later on Apple silicon or Intel
+- Screen Recording permission for Upstager
+- A call app that can share a display, or a window for the fallback mode
 
-- macOS 14 Sonoma or later, on Apple silicon or Intel.
-- The stage uses a private macOS API (CGVirtualDisplay), the same approach as DeskPad and BetterDisplay. That's why Upstager isn't on the Mac App Store. If a macOS update makes the API unavailable, Upstager falls back to a stage window you can share as a window.
-- Minimised windows and windows on another Space can't be captured. The stage holds instead.
-- With Include Menus and Dialogs on, menus and popovers that extend outside the window are cropped.
-- Plugging a monitor in or out briefly pauses the stage while macOS restores your display setup. A call sharing the stage at that moment needs to share it again.
-- Not yet available: a Settings window, custom shortcuts and customisable cards.
+Upstager uses the private macOS API `CGVirtualDisplay`, the same approach as DeskPad and BetterDisplay. That's why it isn't on the Mac App Store. If macOS can't create a virtual display, Upstager opens a window named **Upstager Stage**. Choose that window in your call's sharing picker.
 
 ## FAQ
 
-**Does it work with Zoom, Meet, Teams, Slack huddles, Webex…?**
-Anything that can share a display can share Upstager Stage. If the stage display isn't available, share the window called Upstager Stage instead.
+### Do I need a second monitor?
 
-**Will my viewers see my cursor?**
-The cursor is included in the capture while it's over the window on stage.
+No. Upstager creates the extra display in software. You can keep your slides, notes and call on the same laptop screen.
 
-**Can I share two windows at once?**
-Not yet. The stage shows one window at a time and follows your focus. Pin a window to keep it up.
+### Can viewers see my cursor?
 
-**Why does the stage freeze instead of going blank when I switch away?**
-A frozen frame keeps the meeting calm and makes the switch invisible to viewers. If you'd rather show a card, hide the stage with <kbd>⌃⌥⌘C</kbd>.
+Yes, while it's over the window on stage.
 
-**Does it change my monitor setup?**
-No. Upstager records your real displays' positions and resolutions before adding the stage, and puts back anything macOS changes.
+### Can I show two windows side by side?
+
+The stage shows one window at a time. Allow both windows and switch between them, or pin one while you work in the other.
+
+### Why is my demo frozen while I read my notes?
+
+When you focus a window you haven't allowed, Upstager holds the last frame. To keep a video or animation playing for viewers, return to the demo and press <kbd>⌃⌥⌘P</kbd> before switching away.
+
+### Why can't I find Upstager Stage?
+
+Check the menu for **Turn Stage On** or a notice about the fallback window. If Upstager switches from the window back to a virtual display, select the display in your call app.
+
+## Known limitations
+
+- Minimizing a window or moving it to another Space can freeze the stage until the window is visible again.
+- With **Include Menus and Dialogs** on, anything extending beyond the window's edges is cropped.
+- Connecting or disconnecting a monitor briefly removes the stage while macOS restores your display arrangement. Share the stage again when it returns.
 
 ## Build from source
 
-You need macOS 14 or later and the Swift toolchain. The Command Line Tools are enough; you don't need Xcode.
+On macOS 14 or later, install Apple's Command Line Tools and run the following in Terminal.
 
 ```sh
 git clone https://github.com/jhammond045/upstager.git
 cd upstager
-scripts/run.sh        # build, install to ~/Applications/Upstager.app and launch
+scripts/run.sh
 ```
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for signing, packaging, releases and how the code fits together.
+The [developer guide](docs/DEVELOPMENT.md) covers local signing, builds, design snapshots, display handling and releases.
 
 ## License
 

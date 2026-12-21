@@ -1,118 +1,136 @@
 # Developing Upstager
 
+Upstager is a Swift package for macOS 14 Sonoma and later. The [README](../README.md) covers installation and everyday use. This guide covers the local build, capture and display behavior, design snapshots and release process.
+
 ## Build and run
 
-You need macOS 14 or later and the Swift toolchain. The Command Line Tools are enough; you don't need Xcode.
+Apple's Command Line Tools with Swift 5.10 or later are enough. You don't need the full Xcode app. Run `xcode-select --install` if the tools are missing.
+
+From the repository root, run the following commands.
 
 ```sh
-scripts/make-signing-identity.sh   # once per Mac: a stable local signature, so permission survives rebuilds
-scripts/run.sh                      # build, install to ~/Applications/Upstager.app, (re)start
+scripts/make-signing-identity.sh  # Optional, once per development Mac
+scripts/run.sh
 ```
 
-- `scripts/build.sh` builds and installs without launching. Build products go to `~/.cache/upstager/build`.
-- The build script reads these environment variables:
+- [`scripts/make-signing-identity.sh`](../scripts/make-signing-identity.sh) creates a self-signed identity named `Upstager Local Signing` in a separate keychain. A stable signature helps macOS recognize the app across rebuilds and retain Screen Recording permission. Without it the build uses ad hoc signing, so macOS may ask again.
+- [`scripts/build.sh`](../scripts/build.sh) compiles a release build, assembles the app bundle, signs it and installs it at `~/Applications/Upstager.app` by default. Use it on its own to build without launching.
+- [`scripts/run.sh`](../scripts/run.sh) calls the build script, stops a running copy of Upstager and launches the new one. Restarting removes the stage from any call that's sharing it.
 
-  | Variable | Effect |
-  |---|---|
-  | `UPSTAGER_APP` | Where to put the app |
-  | `UPSTAGER_UNIVERSAL=1` | Build for Apple silicon and Intel, as one binary |
-  | `UPSTAGER_VERSION` | The version stamped into the app |
-  | `UPSTAGER_ADHOC=1` | Sign ad hoc even if the local signing identity exists |
-- Without the local signing identity the app is signed ad hoc. macOS then asks for Screen Recording permission again after every build.
-- The log is at `~/Library/Logs/upstager.log`.
-- Screen Recording permission is requested from the walkthrough. After granting it, quit and reopen Upstager.
+On first launch, grant Screen Recording permission in the walkthrough, then quit and reopen Upstager. See [first run](../README.md#first-run) for permission troubleshooting.
 
-### Design snapshots
+### Build options
+
+| Environment variable | Effect |
+| --- | --- |
+| `UPSTAGER_APP` | Set the destination path, including the `.app` bundle name. |
+| `UPSTAGER_SCRATCH` | Change the base build directory from `~/.cache/upstager/build`. |
+| `UPSTAGER_UNIVERSAL=1` | Build `arm64` and `x86_64` separately, then combine them with `lipo`. |
+| `UPSTAGER_VERSION` | Set the app version. The build number drops any suffix beginning with a hyphen. |
+| `UPSTAGER_SIGN_ID` | Select a signing identity in the local Upstager keychain. |
+| `UPSTAGER_ADHOC=1` | Force ad hoc signing even when a local identity exists. |
+
+### Logs
+
+The app writes to standard error and appends to `~/Library/Logs/upstager.log`. Watch the log while switching between windows to compare capture requests with confirmed frames.
 
 ```sh
-UPSTAGER_SNAPSHOT_DIR=/tmp/snap ~/Applications/Upstager.app/Contents/MacOS/Upstager
+tail -f ~/Library/Logs/upstager.log
 ```
 
-This writes every walkthrough page, in light and dark, as PNGs, then quits. `UPSTAGER_SETTINGS_SNAPSHOT_DIR` does the same for each Settings tab. Both work even when the screen is locked. The images in `docs/images` come from them.
-
-Quit Upstager first (`Upstager quit`). Otherwise the snapshot copy can't take the control socket.
-
-## Releases
-
-Push a version tag:
-
-```sh
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-[`.github/workflows/release.yml`](../.github/workflows/release.yml) then runs on a macOS runner. It:
-
-1. Builds a universal app.
-2. Stamps the version into it and signs it ad hoc.
-3. Publishes a GitHub release with `Upstager-<version>.zip`, `Upstager-<version>.dmg` and `SHA256SUMS.txt`.
-
-A version with a hyphen, such as `v0.2.0-beta.1`, is published as a pre-release. You can also start a release from the Actions tab with **Run workflow**.
-
-`scripts/package.sh 0.2.0` does the same build and packaging locally, into `dist/`.
-
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) builds and packages every push to `main` and every pull request, and keeps the result as a workflow artifact for 7 days.
-
-Releases aren't signed with an Apple Developer ID or notarized. Doing that needs an Apple Developer Program membership and a "Developer ID Application" certificate. The release workflow would then sign with the hardened runtime and run `xcrun notarytool submit --wait` and `xcrun stapler staple`.
-
-### Distribution
-
-| Where | What | Updated by |
-|---|---|---|
-| GitHub Releases | .dmg, .zip, SHA256SUMS.txt | `release.yml` on a `v*` tag |
-| Homebrew tap (`jhammond045/homebrew-tap`) | `Casks/upstager.rb` from `packaging/upstager.rb.in` | `release.yml` if the `HOMEBREW_TAP_TOKEN` secret exists, or run `scripts/update-tap.sh <version>` |
-| npm (`upstager`) | `npm/`: a wrapper that runs the app's CLI and installs the matching release on first use | `release.yml` if the `NPM_TOKEN` secret exists, or run `npm publish` in `npm/` |
-| MCP Registry (`io.github.jhammond045/upstager`) | `server.json`, which points at the npm package | `mcp-publisher publish` after npm |
-| Claude Code plugin | `.claude-plugin/marketplace.json` and `plugin/` (MCP server through npx, and a skill) | The repository itself |
-
-Keep the version in `npm/package.json`, `server.json`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` in step with each release.
-
-## Your other displays
-
-Upstager must never change the user's real displays. macOS keeps a separate saved arrangement for each combination of connected displays. Adding the stage creates a new combination, so macOS may apply an old or default arrangement.
-
-To prevent that:
-
-- **Before adding the stage**, Upstager records each real display's position and mode. It checks again 0.5 s and 1.5 s after adding the stage, and puts back anything macOS changed. These changes last for the session and aren't saved.
-- **When a monitor is plugged in or out**, the stage steps aside for about 2.5 seconds, and the menu says "Stage Paused — Displays Changing…". That lets macOS restore its saved setup for the real displays before the stage comes back.
-- **The stage sits diagonally off the bottom-right corner of the whole desktop.** It touches at most a corner, so the mouse and dragged windows don't wander onto it, and it never overlaps a real display.
+Log entries can contain app names, window titles and URL paths. Review and redact them before posting an issue.
 
 ## How it works
 
-| File | Role |
-|---|---|
-| `Sources/CGVirtualDisplayBridge` | Creates the virtual display through CoreGraphics' private `CGVirtualDisplay` API, as DeskPad and BetterDisplay do. The API is looked up at run time, so if it's missing Upstager fails softly. |
-| `StageDisplay.swift` | Owns the display, sets and enforces its mode, places it clear of real displays and restores their setup |
-| `StageSettings.swift` | Stage size presets, switch delay, fade, cards, shortcuts; everything persisted |
-| `Windows.swift` | Finds the focused window: the topmost ordinary window of the frontmost app |
-| `Policy.swift` | Allow and block rules, session window exceptions |
-| `StageCapture.swift` | The ScreenCaptureKit stream: one window by default; with menus, the window's region of its display, with only its app included. Frames are tagged with their window so stale ones are dropped. |
-| `StageView.swift` | Stage window, preview, renderer (crossfades, copies the frame on hold), on-air outline |
-| `StageArt.swift` | The spotlight-and-footlight scene, drawn with layers, behind the viewer cards and the walkthrough header |
-| `SetupWindow.swift` | The four-page walkthrough, its illustrations, and How to Share… |
-| `AppDelegate.swift` | State machine (requested vs confirmed window, freeze, hide, revoke), focus following, menu, hotkeys |
-| `Cards.swift` | The Starting and Hidden cards' text and background |
-| `Look.swift` | Presentation look: margin, corners, shadow, background; the stand-in window for previews |
-| `Shortcuts.swift`, `HotKeys.swift` | Shortcut model (key names, specs like `ctrl+opt+cmd+h`), the recorder control, Carbon registration |
-| `SettingsWindow.swift` | The six-tab Settings window. Every control goes through the same code as the menu and the commands. |
-| `ControlSpec.swift` | The table of commands and settings keys. It drives the CLI, its help, the MCP tools and URL parsing. |
-| `Control.swift` | `perform(command, args)`: the one entry point for commands, settings get/set, snapshots and URL handling |
-| `ControlServer.swift` | The user-only Unix socket: newline-delimited JSON, plus `watch` |
-| `CLI.swift` | The same binary as a command-line tool and as an MCP server (`Upstager mcp`) |
+The app watches focus, checks the sharing rules, then asks ScreenCaptureKit for the chosen window. The renderer draws the result onto a virtual display and into the presenter's preview. The call app handles transmission.
 
-### State model, briefly
+The Swift files below live in [`Sources/Upstager`](../Sources/Upstager).
 
-- **Requested and confirmed windows are separate.** Upstager asks capture for a window, and treats it as live only once one of that window's frames has arrived. Status, the outline and the preview describe the confirmed window.
-- **Freezing keeps a copy.** When focus moves to something that isn't allowed, the stage keeps a copy of the last frame, because capture reuses its buffers.
-- **Hiding is instant; revealing may fade.** Every protective curtain is opaque, even in the preview: secure input, screen lock, a blocked window and capture errors.
-- **Blocking revokes.** Blocking whatever is on stage covers the stage and discards every stored picture of it.
+| File | Responsibility |
+| --- | --- |
+| [`main.swift`](../Sources/Upstager/main.swift) | Starts the menu-bar app or dispatches a command to the CLI. |
+| [`AppDelegate.swift`](../Sources/Upstager/AppDelegate.swift) | Coordinates focus, capture requests, confirmed frames, hiding, menu actions and display changes. |
+| [`Windows.swift`](../Sources/Upstager/Windows.swift) | Finds the topmost ordinary window of the frontmost app and tracks its bounds. |
+| [`Policy.swift`](../Sources/Upstager/Policy.swift) | Resolves session window exceptions, saved app rules and sharing mode. |
+| [`StageCapture.swift`](../Sources/Upstager/StageCapture.swift) | Configures the ScreenCaptureKit stream and tags frames with a window ID. |
+| [`StageView.swift`](../Sources/Upstager/StageView.swift) | Renders the stage, crossfades, frozen frames, preview and live outline. |
+| [`StageDisplay.swift`](../Sources/Upstager/StageDisplay.swift) | Creates and positions the stage, selects its display mode and restores physical displays. |
+| [`Sources/CGVirtualDisplayBridge`](../Sources/CGVirtualDisplayBridge) | Looks up the private CoreGraphics virtual display API at runtime through Objective-C. |
+| [`StageSettings.swift`](../Sources/Upstager/StageSettings.swift) | Defines size presets and persists timing, shortcuts, appearance and setup preferences. |
+| [`StageArt.swift`](../Sources/Upstager/StageArt.swift), [`Cards.swift`](../Sources/Upstager/Cards.swift), [`Look.swift`](../Sources/Upstager/Look.swift) | Draw the stage artwork, define the Starting and Hidden cards, and style the live window. |
+| [`SetupWindow.swift`](../Sources/Upstager/SetupWindow.swift), [`SettingsWindow.swift`](../Sources/Upstager/SettingsWindow.swift) | Implement the four-page walkthrough, seven Settings tabs and design snapshot modes. |
+| [`Shortcuts.swift`](../Sources/Upstager/Shortcuts.swift), [`HotKeys.swift`](../Sources/Upstager/HotKeys.swift) | Parse shortcut specifications, record key combinations and register global Carbon hotkeys. |
+| [`ControlSpec.swift`](../Sources/Upstager/ControlSpec.swift), [`Control.swift`](../Sources/Upstager/Control.swift) | Define commands, parameters and settings, then dispatch commands through `perform`. |
+| [`ControlServer.swift`](../Sources/Upstager/ControlServer.swift), [`CLI.swift`](../Sources/Upstager/CLI.swift) | Serve newline-delimited JSON over a user-only Unix socket and expose the CLI and MCP server. |
 
-## Ideas
+### Capture and privacy
 
-These are possible directions, not commitments:
+- **Follow focus.** Upstager checks focus every 0.1 seconds. An allowed window must keep focus for the switch delay (0.5 seconds by default). For an unapproved window, the hold delay is 0.15 seconds. Pinning suspends focus following.
+- **Confirm the frame.** The requested window (`target`) and the last confirmed window (`shownWindow`) can differ. Upstager drops frames that don't match the current request and marks a new window live only after a matching frame arrives.
+- **Choose the capture boundary.** The default filter captures one desktop-independent window. With **Include Menus and Dialogs**, the filter selects the owning app on the source display, excludes other identified windows and crops to the window's display region. New overlapping windows from that app can appear.
+- **Freeze or hide.** A freeze copies the last frame because ScreenCaptureKit reuses buffers. Hiding draws an opaque card immediately. Capture can continue behind the card. Revealing removes the manual cover while preserving any automatic cover.
+- **Revoke access.** When a rule disallows the requested or confirmed window, Upstager resets the presentation, discards stored frames and covers the stage until another allowed frame arrives. This also applies to pinned windows.
 
-- Scenes: two windows side by side, saved presets.
-- Zoom on the cursor and click highlights.
-- Cropping to part of a window.
-- A camera output.
-- App Intents, for native Shortcuts actions. These need Xcode's metadata processor; until then the CLI works through "Run Shell Script".
+The Automation switch starts or stops the local socket. macOS delivers `upstager://` links separately to the app delegate, which calls `handleURL` directly. When changing commands, keep [the automation guide](AUTOMATION.md) and [the agent skill](../plugin/skills/upstager/SKILL.md) in sync with `ControlSpec.swift`.
+
+## Your other displays
+
+macOS saves display arrangements for each combination of connected monitors. Adding a virtual display changes that combination, so macOS can apply a different saved arrangement.
+
+1. **Before creating the stage**, Upstager records each physical display's origin and mode. It checks again after 0.5 and 1.5 seconds and restores changes for the current session.
+2. **While the stage is active**, Upstager places it diagonally beyond the bottom-right corner of the desktop. The displays touch at most at a corner, keeping the pointer and dragged windows on the physical screens. Resizing the stage changes the mode of the existing display.
+3. **When a monitor connects or disconnects**, Upstager removes the virtual display and waits 2.5 seconds after the last change. This gives macOS time to load the physical displays' saved arrangement. The replacement stage needs to be shared again in the call.
+
+If macOS can't create the virtual display, Upstager opens a shareable **Upstager Stage** window. It retries display creation every three seconds at first, then every 30 seconds, and also on wake and unlock. If the display returns, Upstager replaces the fallback window.
+
+## Design snapshots
+
+Build the app and quit any running copy first so the snapshot process can use the control socket. Create the output directory before launching the executable. For the default install path, run both passes as follows.
+
+```sh
+app="$HOME/Applications/Upstager.app/Contents/MacOS/Upstager"
+out="$(mktemp -d)"
+UPSTAGER_SNAPSHOT_DIR="$out" "$app"
+UPSTAGER_SETTINGS_SNAPSHOT_DIR="$out" "$app"
+open "$out"
+```
+
+Each run renders light and dark PNGs and exits. The walkthrough writes `page1-light.png` through `page4-dark.png` in welcome, permission, rehearsal and share order. Settings writes `settings-<tab>-<appearance>.png`. The views render directly, so the Mac can be locked.
+
+Review the images for private content before copying them to [`docs/images`](images). Rename walkthrough files to match the existing `walkthrough-<page>-<appearance>.png` names. The [branding guide](../Resources/Branding/README.md) covers the logo, icon and menu-bar graphics.
+
+## Releases
+
+### Package locally
+
+Run [`scripts/package.sh`](../scripts/package.sh) with a version to reproduce the release artifacts without publishing. The script **replaces the output directory** (`dist/` by default), so use a dedicated directory if setting `UPSTAGER_DIST`.
+
+```sh
+scripts/package.sh 0.2.0
+(cd dist && shasum -a 256 -c SHA256SUMS.txt)
+```
+
+The script builds a universal app, stamps the version, signs it ad hoc, reports the architectures and verifies the signature and Info.plist. It packages the same app as a ZIP and a disk image. Releases have no Apple Developer ID signature or notarization.
+
+### Publish on GitHub
+
+Pushing a tag like `v0.2.0` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml). Use a new version for each release. GitHub Actions runs the packaging script on macOS and attaches three files to the [GitHub release](https://github.com/jhammond045/upstager/releases).
+
+- `Upstager-<version>.zip`
+- `Upstager-<version>.dmg`
+- `SHA256SUMS.txt`
+
+A version with a hyphen, such as `v0.2.0-beta.1`, creates a prerelease. For a manual run, choose **Actions → Release → Run workflow** and supply the version and optional macOS runner. For an existing release the workflow replaces assets with matching names.
+
+The separate [CI workflow](../.github/workflows/ci.yml) builds and packages pushes to `main` and pull requests, retaining the artifact for seven days.
+
+### Other distribution channels
+
+| Channel | Release process |
+| --- | --- |
+| Homebrew | For stable releases, the workflow updates `jhammond045/homebrew-tap` if `HOMEBREW_TAP_TOKEN` is available. The manual equivalent is `scripts/update-tap.sh <version>`. |
+| npm | With `NPM_TOKEN`, the workflow publishes the [npm wrapper](../npm) under `latest` for stable releases or `next` for prereleases. |
+| MCP Registry | [`server.json`](../server.json) points to the npm package. Run `mcp-publisher publish` after npm publication. |
+| Claude Code | The [marketplace manifest](../.claude-plugin/marketplace.json) points to the [plugin](../plugin) in this repository. |
+
+Keep versions in `npm/package.json`, `server.json`, `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` aligned with the release.
