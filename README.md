@@ -177,6 +177,8 @@ Review **Settings → Sharing Rules** before widening access.
 - **Always Allow** makes an app's other windows eligible too. Upstager asks for confirmation before you allow a recognized browser or a blocked app. In **All Apps Mode**, any unblocked window can go live when focused.
 - **Include Menus and Dialogs** captures the app within the shared window's rectangle. That can include sheets, popovers and new windows from the same app that overlap it.
 
+**Feedback is optional.** Choose **Send Feedback…** in the menu bar to send your subject and message privately through Formspree. Upstager attaches no logs or screenshots. To post publicly instead, choose **Public GitHub issue** and review the draft on GitHub before submitting.
+
 Upstager draws the stage locally. Your call app sends it to the meeting. The [local diagnostic log](docs/DEVELOPMENT.md#logs) can include window titles. Automation tools can change sharing rules, list windows and save stage snapshots, so give access only to tools you trust.
 
 ## Stage sizes
