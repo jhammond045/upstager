@@ -132,29 +132,77 @@ const subject=form.querySelector('#subject')
 const message=form.querySelector('#message')
 const result=form.querySelector('#result')
 const isPublic=()=>destination.value==='github'
+const submit=form.querySelector('[type=submit]')
+let endpoint
 function updateDestination(){
- form.querySelector('#notice').textContent=isPublic()
-  ? 'Anyone can read a published issue. Remove private information before opening GitHub.'
-  : 'Your draft stays in this tab. Copy it before leaving. Private delivery is unavailable.'
- form.querySelector('[type=submit]').hidden=!isPublic()
+ const notice=form.querySelector('#notice')
+ if(isPublic()){
+  notice.textContent='Anyone can read a published issue. Remove private information before opening GitHub.'
+ }else{
+  notice.textContent=endpoint
+   ? 'Send your subject and message privately to Upstager via Formspree. No logs or screenshots are attached.'
+   : 'Private delivery is unavailable. Copy your draft before leaving.'
+ }
+ submit.hidden=!isPublic()&&!endpoint
+ submit.textContent=isPublic()?'Review on GitHub':'Send privately'
  result.textContent=''
 }
-destination.onchange=updateDestination
-form.onsubmit=event=>{
- event.preventDefault()
- if(!isPublic())return
- for(const field of [subject,message]){
-  if(!field.value.trim()){
-   field.focus()
-   result.textContent='Please enter a subject and message.'
-   return
-  }
+async function configurePrivateFeedback(){
+ try{
+  const config=await fetch('feedback-id.txt',{credentials:'omit',redirect:'error'})
+  if(!config.ok)return
+  const id=(await config.text()).trim()
+  if(!/^[a-z0-9]{8}$/.test(id))return
+  endpoint='https://formspree.io/f/'+id
+  destination.options[0].textContent='Private feedback'
+  if(!isPublic())updateDestination()
+ }catch{
+  // The draft and public issue options work without a configured endpoint.
  }
+}
+destination.onchange=updateDestination
+form.onsubmit=async event=>{
+ event.preventDefault()
+ if(submit.disabled||submit.hidden)return
  const title=subject.value.trim()
- const body=encodeURIComponent(message.value.trim())
- const url='https://github.com/jhammond045/upstager/issues/new?title='+encodeURIComponent(title)
- window.open(url+'&body='+body,'_blank','noopener,noreferrer')
- result.textContent='If the draft didn’t open, copy your feedback.'
+ const body=message.value.trim()
+ if(!title||!body){
+  result.textContent='Please enter a subject and message.'
+  return
+ }
+ if(isPublic()){
+  const url='https://github.com/jhammond045/upstager/issues/new?title='+encodeURIComponent(title)
+  window.open(url+'&body='+encodeURIComponent(body),'_blank','noopener,noreferrer')
+  result.textContent='If the draft didn’t open, copy your feedback.'
+  return
+ }
+ if(!endpoint)return
+ submit.disabled=destination.disabled=subject.readOnly=message.readOnly=true
+ result.textContent='Sending privately…'
+ const controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),25000)
+ try{
+  const data=new FormData()
+  data.append('subject',title)
+  data.append('message',body)
+  const response=await fetch(endpoint,{
+   method:'POST',body:data,headers:{Accept:'application/json'},
+   credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
+  })
+  if(response.status===429){
+   result.textContent='Too many submissions. Wait a minute before trying again.'
+  }else if(response.ok){
+   subject.value=message.value=''
+   result.textContent='Thank you. Formspree accepted your feedback.'
+  }else{
+   throw new Error('Submission failed')
+  }
+ }catch{
+  result.textContent='Couldn’t confirm delivery. Your draft is still here. Try again or copy it.'
+ }finally{
+  clearTimeout(timeout)
+  submit.disabled=destination.disabled=subject.readOnly=message.readOnly=false
+ }
 }
 form.querySelector('#copy').onclick=async()=>{
  try{
@@ -167,5 +215,6 @@ form.querySelector('#copy').onclick=async()=>{
 destination.value='local'
 updateDestination()
 form.hidden=false
+configurePrivateFeedback()
 </script>
 </body></html>

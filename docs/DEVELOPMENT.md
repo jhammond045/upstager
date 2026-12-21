@@ -73,6 +73,14 @@ The Swift files below live in [`Sources/Upstager`](../Sources/Upstager).
 
 The Automation switch starts or stops the local socket. macOS delivers `upstager://` links separately to the app delegate, which calls `handleURL` directly. When changing commands, keep [the automation guide](AUTOMATION.md) and [the agent skill](../plugin/skills/upstager/SKILL.md) in sync with `ControlSpec.swift`.
 
+## Private feedback
+
+Set the recipient and verify the inbox in Formspree. Put only the eight-character public form ID from the integration URL in [feedback-id.txt](feedback-id.txt). Leave it empty to disable private delivery. Keep the recipient address, dashboard credentials and API keys out of the repository.
+
+GitHub Pages reads this file from the site. The app build copies the same file into the signed bundle. Changing the ID requires rebuilding the app, while changing the recipient on Formspree takes effect without a new build. Keep the form accessible to native clients as well as browsers.
+
+Both clients send the subject and message only on explicit submission. Failed requests retain the draft. Opening a public GitHub issue is a separate choice.
+
 ## Your other displays
 
 macOS saves display arrangements for each combination of connected monitors. Adding a virtual display changes that combination, so macOS can apply a different saved arrangement.

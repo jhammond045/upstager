@@ -34,6 +34,7 @@ fi
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Upstager"
+cp docs/feedback-id.txt "$APP/Contents/Resources/feedback-id.txt"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 if [ -n "${UPSTAGER_VERSION:-}" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $UPSTAGER_VERSION" "$APP/Contents/Info.plist"

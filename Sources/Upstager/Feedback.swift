@@ -5,11 +5,15 @@ struct FeedbackDraft {
     var subject = ""
     var message = ""
 
-    func url(publicIssue: Bool) -> URL? {
+    var fields: [String: String]? {
         let title = subject.trimmingCharacters(in: .whitespacesAndNewlines)
         let body = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, !body.isEmpty, !title.contains(where: \.isNewline) else { return nil }
-        guard publicIssue else { return nil }
+        return ["subject": title, "message": body]
+    }
+
+    var issueURL: URL? {
+        guard let fields, let title = fields["subject"], let body = fields["message"] else { return nil }
         // Encode literal plus signs too, since GitHub decodes them as spaces.
         let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
         guard let encodedTitle = title.addingPercentEncoding(withAllowedCharacters: safe),
@@ -18,8 +22,50 @@ struct FeedbackDraft {
     }
 }
 
+// The recipient and notification settings live only in Formspree.
+struct FeedbackEndpoint {
+    let url: URL
+
+    init?(_ id: String) {
+        let id = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard id.range(of: "^[a-z0-9]{8}$", options: .regularExpression) != nil,
+              let url = URL(string: "https://formspree.io/f/" + id) else { return nil }
+        self.url = url
+    }
+
+    static let bundled: FeedbackEndpoint? = {
+        guard let file = Bundle.main.url(forResource: "feedback-id", withExtension: "txt"),
+              let id = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        return FeedbackEndpoint(id)
+    }()
+
+    func send(_ fields: [String: String]) async throws -> Int {
+        var request = URLRequest(url: url, timeoutInterval: 25)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONEncoder().encode(fields)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let (_, response) = try await session.data(for: request, delegate: NoRedirect())
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return http.statusCode
+    }
+
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+}
+
 @MainActor
 final class FeedbackWindow: NSWindow, NSTextFieldDelegate, NSTextViewDelegate {
+    private var sending = false
+    private let endpoint = FeedbackEndpoint.bundled
     private let destination = NSSegmentedControl(labels: ["Local draft", "Public GitHub issue"],
                                                  trackingMode: .selectOne, target: nil, action: nil)
     private let note = NSTextField(wrappingLabelWithString: "")
@@ -36,6 +82,7 @@ final class FeedbackWindow: NSWindow, NSTextFieldDelegate, NSTextViewDelegate {
         title = "Upstager Feedback"
         sharingType = .none
         isReleasedWhenClosed = false
+        if endpoint != nil { destination.setLabel("Private feedback", forSegment: 0) }
         destination.selectedSegment = 0
         destination.target = self
         destination.action = #selector(updateDestination)
@@ -75,23 +122,60 @@ final class FeedbackWindow: NSWindow, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     @objc private func updateDestination() {
-        note.stringValue = publicIssue
-            ? "Anyone can read a published issue. Remove private information before opening GitHub."
-            : "This draft stays on this Mac. Copy it before closing. Private delivery is unavailable."
-        review.title = "Review on GitHub…"
-        review.isHidden = !publicIssue
+        if publicIssue {
+            note.stringValue = "Anyone can read a published issue. Remove private information before opening GitHub."
+        } else if endpoint != nil {
+            note.stringValue = "Send your subject and message privately to Upstager via Formspree. No logs or screenshots are attached."
+        } else {
+            note.stringValue = "Private delivery is unavailable. Copy your draft before closing."
+        }
+        review.title = publicIssue ? "Review on GitHub…" : "Send Privately"
+        review.isHidden = !publicIssue && endpoint == nil
         updateReview()
     }
 
-    func controlTextDidChange(_ notification: Notification) { updateReview() }
-    func textDidChange(_ notification: Notification) { updateReview() }
-    private func updateReview() { review.isEnabled = draft.url(publicIssue: publicIssue) != nil }
+    func controlTextDidChange(_ notification: Notification) { updateDestination() }
+    func textDidChange(_ notification: Notification) { updateDestination() }
+    private func updateReview() {
+        review.isEnabled = !sending && draft.fields != nil && (publicIssue || endpoint != nil)
+    }
 
     @objc private func openDraft() {
-        guard let url = draft.url(publicIssue: publicIssue) else { return }
-        if !NSWorkspace.shared.open(url) {
-            note.stringValue = "Couldn’t open GitHub. Copy your feedback before closing."
+        guard !sending, let fields = draft.fields else { return }
+        if publicIssue {
+            guard let url = draft.issueURL, NSWorkspace.shared.open(url) else {
+                note.stringValue = "Couldn’t open GitHub. Copy your feedback before closing."
+                return
+            }
+            return
         }
+        guard let endpoint else { return }
+        setSending(true)
+        note.stringValue = "Sending privately…"
+        Task {
+            let status = (try? await endpoint.send(fields)) ?? 0
+            setSending(false)
+            switch status {
+            case 200..<300:
+                subject.stringValue = ""
+                editor.string = ""
+                updateReview()
+                note.stringValue = "Thank you. Formspree accepted your feedback."
+            case 429:
+                note.stringValue = "Too many submissions. Wait a minute before trying again."
+            default:
+                note.stringValue = "Couldn’t confirm delivery. Your draft is still here. Try again or copy it."
+            }
+        }
+    }
+
+    private func setSending(_ active: Bool) {
+        sending = active
+        destination.isEnabled = !active
+        subject.isEditable = !active
+        editor.isEditable = !active
+        standardWindowButton(.closeButton)?.isEnabled = !active
+        updateReview()
     }
 
     @objc private func copyFeedback() {
