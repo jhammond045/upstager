@@ -103,12 +103,8 @@ extension AppDelegate {
             toggleHidden()
             return statusJSON()
         case "stage":
-            let on = try args.bool("on") ?? !(stageOn || stageRebuild != nil)
-            if on, !stageOn { toggleStage() } else if !on, stageOn || stageRebuild != nil {
-                stageRebuild?.cancel()
-                stageRebuild = nil
-                stopStage()
-            }
+            let on = try args.bool("on") ?? !stageOn
+            if on != stageOn { toggleStage() }
             return statusJSON()
         case "preview":
             let on = try args.bool("on") ?? (previewPanel == nil)
@@ -193,7 +189,7 @@ extension AppDelegate {
 
     func modeName(_ m: StageMode) -> (String, String?) {
         switch m {
-        case .off: return ("off", stageRebuild != nil ? "displaysChanging" : nil)
+        case .off: return ("off", nil)
         case .ready: return ("ready", nil)
         case .live: return ("live", nil)
         case .switching: return ("switching", nil)
@@ -309,8 +305,6 @@ extension AppDelegate {
             log("control: allowed window \(w.id) for this session")
         }
         if !stageOn {
-            stageRebuild?.cancel()
-            stageRebuild = nil
             startStage()
         }
         pinned = false

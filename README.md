@@ -19,7 +19,7 @@ You're presenting slides and the link to your demo is in a private message. Shar
 
 **Upstager** is a macOS menu-bar app that adds a virtual display called **Upstager Stage**. Share it once per call. As you switch windows, only the ones you allow go live. While you check that message, the audience still sees your last slide. Switch to an allowed demo window and it takes its place.
 
-By default, Upstager also covers the stage when macOS signals secure input during password entry, when you lock your Mac or when the display sleeps.
+By default, Upstager also covers the stage during secure password entry and when you lock your Mac. Display sleep turns the stage off.
 
 [**Download Upstager for Mac**](https://github.com/jhammond045/upstager/releases/latest) · [Install instructions](#install) · [Privacy and safety](#privacy-and-safety)
 
@@ -37,7 +37,7 @@ By default, Upstager also covers the stage when macOS signals secure input durin
 
 ## How it works
 
-1. **Choose your windows.** Focus your slides and press <kbd>⌃⌥⌘W</kbd> (Control–Option–Command–W). Do the same for your demo window. Both stay where they are on your Mac.
+1. **Choose your windows.** Choose **Turn Stage On** in the Upstager menu. Focus your slides and press <kbd>⌃⌥⌘W</kbd> (Control–Option–Command–W). Do the same for your demo window. Both stay where they are on your Mac.
 2. **Share the stage.** In Zoom, Google Meet, Microsoft Teams or another call app, open the screen sharing picker and select the **Upstager Stage** display.
 3. **Switch as usual.** Focus either window to put it on stage. Switch to an unapproved window and the stage freezes until you return to an allowed one.
 
@@ -91,12 +91,14 @@ For an agent setup, `npx -y upstager install-app` installs the app in your user 
 ## First run
 
 1. Choose **Allow Screen Recording…** in the walkthrough. Enable Upstager in [Screen & System Audio Recording](https://support.apple.com/guide/mac-help/control-access-screen-system-audio-recording-mchld6aa7d23/mac), then quit and reopen the app when prompted.
-2. Rehearse with a window you're comfortable sharing. Click it and press <kbd>⌃⌥⌘W</kbd>, or choose **Allow This Window for This Session** in the menu bar. Check the miniature stage, then switch to another window to see the frame hold.
+2. Choose **Turn Stage On** and rehearse with a window you're comfortable sharing. Click it and press <kbd>⌃⌥⌘W</kbd>, or choose **Allow This Window for This Session** in the menu bar. Check the miniature stage, then switch to another window to see the frame hold.
 3. Select **Upstager Stage** in your call app and check its sharing preview. You can revisit the instructions from **How to Share…** in the Upstager menu.
 
 **After an update**, macOS may request Screen Recording permission again because the app lacks a stable Developer ID signature. If an allowed window stays blank, turn Upstager off and back on in **System Settings → Privacy & Security → Screen & System Audio Recording**, then reopen Upstager.
 
 ## Everyday use
+
+Upstager starts with the stage off. Choose **Turn Stage On** before sharing and **Turn Stage Off** when you finish. Upstager cannot tell when your call ends. Hiding the stage keeps the display connected.
 
 Upstager lives in the menu bar and has no Dock icon. The symbol beside the spotlights tells you what's happening.
 
@@ -161,7 +163,7 @@ Choose **Settings…** in the menu. It has seven tabs:
 
 **Freezing leaves the last frame visible.** If you want that picture gone, press <kbd>⌃⌥⌘H</kbd> before switching away. When you hide manually, your preview stays slightly transparent so you can check what's underneath. Viewers see an opaque card. Blocking the window on stage covers it and discards its stored frames, even if it's pinned.
 
-**Automatic hiding depends on macOS signals.** The password safeguard uses Secure Input. A field that doesn't activate Secure Input won't trigger it. A manual reveal leaves automatic protection in place during secure input, screen lock and display sleep.
+**Automatic hiding depends on macOS signals.** The password safeguard uses Secure Input. A field that doesn't activate Secure Input won't trigger it. A manual reveal leaves automatic protection in place during secure input and screen lock.
 
 ### Sharing rules
 
@@ -263,7 +265,7 @@ Check the menu for **Turn Stage On** or a notice about the fallback window. If U
 
 - Minimizing a window or moving it to another Space can freeze the stage until the window is visible again.
 - With **Include Menus and Dialogs** on, anything extending beyond the window's edges is cropped.
-- Connecting or disconnecting a monitor briefly removes the stage while macOS restores your display arrangement. Share the stage again when it returns.
+- Connecting or disconnecting a monitor, sleeping the Mac or its displays, or detecting another app’s ordinary window on the stage turns the stage off. Choose **Turn Stage On** and select the display again in your call.
 
 ## Build from source
 

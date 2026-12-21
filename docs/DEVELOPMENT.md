@@ -79,7 +79,9 @@ macOS saves display arrangements for each combination of connected monitors. Add
 
 1. **Before creating the stage**, Upstager records each physical display's origin and mode. It checks again after 0.5 and 1.5 seconds and restores changes for the current session.
 2. **While the stage is active**, Upstager places it diagonally beyond the bottom-right corner of the desktop. The displays touch at most at a corner, keeping the pointer and dragged windows on the physical screens. Resizing the stage changes the mode of the existing display.
-3. **When a monitor connects or disconnects**, Upstager removes the virtual display and waits 2.5 seconds after the last change. This gives macOS time to load the physical displays' saved arrangement. The replacement stage needs to be shared again in the call.
+3. **When a monitor connects or disconnects**, Upstager ends the stage and cancels display retries. Sleep does the same. Launch and wake leave the stage off until explicitly requested. The focus timer also checks whether another app’s on-screen, normal-layer window is centered on the stage. If so, Upstager removes the display so macOS can relocate the window.
+
+Run `scripts/test-display.sh` in a logged-in Mac session with Upstager closed. It creates real virtual displays, simulates monitor removal and sleep notifications, and puts a small test window on the stage from a second process.
 
 If macOS can't create the virtual display, Upstager opens a shareable **Upstager Stage** window. It retries display creation every three seconds at first, then every 30 seconds, and also on wake and unlock. If the display returns, Upstager replaces the fallback window.
 

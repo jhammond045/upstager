@@ -11,6 +11,8 @@ Everything you can do from Upstager's menu and Settings window, scripts and AI a
 
 Commands only work while **Settings › Automation › Allow scripts and agents to control Upstager** is on. It's on by default. The command-line tool and MCP server start Upstager if it isn't running.
 
+Launching Upstager leaves the stage off. An explicit `stage true` or `show` starts it. Sleep, monitor connections or disconnections, and detection of another app’s window on the stage turn it off. Check `status` before resuming. Use `stage false` when finished sharing.
+
 > **Viewers may be watching.** Anything that can run commands as you can put an allowed window on stage, or allow a new one. `hide` is always safe. Before `show` puts a window on stage, it must be allowed, or the command must say `allow`. Blocked apps also need `force`.
 
 ## Command line

@@ -108,7 +108,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         observeSystem()
         lockCurtain = Self.screenIsLocked()
         if policy.showPreview { showPreview(true) }
-        startStage()
 
         tickTimer = Timer.scheduledTimer(withTimeInterval: Self.tickInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -182,8 +181,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         if attempt < 40 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                MainActor.assumeIsolated { self?.placeStageWindow(view: view, attempt: attempt + 1) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self, weak display] in
+                MainActor.assumeIsolated {
+                    guard let display, self?.stageDisplay === display else { return }
+                    self?.placeStageWindow(view: view, attempt: attempt + 1)
+                }
             }
         } else {
             log("stage display never appeared as a screen; using a window")
@@ -210,6 +212,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func stopStage() {
         guard stageOn else { return }
         stageOn = false
+        displayRetry?.invalidate()
+        displayRetry = nil
+        stageNotice = nil
         resetPresentation()
         stageWindow?.orderOut(nil)
         if let view = stageWindow?.contentView as? StageView {
@@ -269,31 +274,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The real displays last seen, to notice monitors being plugged in or out.
     var physicalDisplays = Set(StageDisplay.physicalDisplays())
-    var stageRebuild: DispatchWorkItem?
 
-    /// macOS remembers resolution and arrangement for each combination of connected
-    /// displays. If the stage is connected while monitors are plugged in, the combination is
-    /// new and macOS falls back to defaults. So: take the stage away, let macOS restore the
-    /// saved setup for the real displays, then put the stage back beside them.
+    // A replacement display can inherit other apps' windows from the old layout.
+    // Only a new explicit request should put the stage back on the desktop.
+    func endStageForDisplayChange(_ reason: String) {
+        guard stageOn else { return }
+        log("turning stage off: " + reason)
+        stopStage()
+        stageNotice = reason + " Turn Stage On to share again."
+    }
+
     func physicalDisplaysChanged() {
         let now = Set(StageDisplay.physicalDisplays())
         guard now != physicalDisplays else { return }
         physicalDisplays = now
-        let wasOn = stageOn || stageRebuild != nil
-        guard wasOn, stageDisplay != nil || stageRebuild != nil else { return }
-        if stageOn {
-            log("displays changed (\(now.count) real); removing the stage while macOS restores their setup")
-            stopStage()
-        }
-        stageRebuild?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.stageRebuild = nil
-            log("displays settled; restoring the stage")
-            self.startStage()
-        }
-        stageRebuild = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+        endStageForDisplayChange("Connected displays changed.")
     }
 
     @objc func screensChanged() {
@@ -334,7 +329,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         var settled: WindowInfo??  // .some(nil) means "settled on nothing usable"
-        switch Windows.frontmost() {
+        let windows = Windows.onScreen()
+        if let display = stageDisplay, stageWindow != nil,
+           Windows.hasOtherWindow(in: CGDisplayBounds(display.displayID), windows: windows) {
+            endStageForDisplayChange("Another app’s window moved onto the stage.")
+        }
+        switch Windows.frontmost(in: windows) {
         case .ownApp:
             break
         case .none:
@@ -476,7 +476,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// One line describing what is on stage, for the menu header, preview and VoiceOver.
     func stateLine(_ m: StageMode) -> String {
         switch m {
-        case .off: return stageRebuild != nil ? "Stage Paused — Displays Changing…" : "Stage Off"
+        case .off: return "Stage Off"
         case .ready:
             if let t = target { return "Starting — \(t.appName)" }
             return hasAllowedSomething ? "Ready — Focus an Allowed Window" : "Ready — Allow a Window to Begin"
@@ -845,13 +845,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func toggleStage() {
-        if let pending = stageRebuild {
-            // Waiting for displays to settle: start now instead.
-            pending.cancel()
-            stageRebuild = nil
-            startStage()
-            return
-        }
         if stageOn { stopStage() } else { startStage() }
     }
 
@@ -1360,13 +1353,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         let wnc = NSWorkspace.shared.notificationCenter
-        wnc.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.lockCurtain = true; self?.refresh() }
+        for event in [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification] {
+            wnc.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.lockCurtain = true
+                    self?.endStageForDisplayChange("Displays went to sleep.")
+                    self?.refresh()
+                }
+            }
         }
         wnc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             // Stay hidden until unlock if the screen locked.
             MainActor.assumeIsolated {
                 guard let self else { return }
+                self.physicalDisplaysChanged()
                 if !Self.screenIsLocked() { self.lockCurtain = false }
                 self.reevaluate()
                 self.tryStageDisplayNow()

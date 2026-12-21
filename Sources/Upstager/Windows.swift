@@ -28,12 +28,29 @@ enum Frontmost {
 enum Windows {
     private static let ownPID = ProcessInfo.processInfo.processIdentifier
 
+    static func onScreen() -> [[String: Any]] {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+    }
+
+    // Check even unfocused windows behind the stage, without looking up their titles
+    // or app identities. A small window can be stranded just as easily as a large one.
+    static func hasOtherWindow(in bounds: CGRect, windows: [[String: Any]]) -> Bool {
+        guard !bounds.isEmpty else { return false }
+        return windows.contains { entry in
+            guard let pid = entry[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
+                  (entry[kCGWindowLayer as String] as? Int) == 0,
+                  ((entry[kCGWindowAlpha as String] as? Double) ?? 1) > 0.01,
+                  let dict = entry[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: dict), !frame.isEmpty else { return false }
+            return bounds.contains(CGPoint(x: frame.midX, y: frame.midY))
+        }
+    }
+
     /// The focused window: the topmost ordinary window of the frontmost app.
-    static func frontmost() -> Frontmost {
+    static func frontmost(in list: [[String: Any]] = onScreen()) -> Frontmost {
         guard let app = NSWorkspace.shared.frontmostApplication else { return .none }
         if app.processIdentifier == ownPID { return .ownApp }
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-            as? [[String: Any]] ?? []
         for entry in list {
             guard let info = parse(entry), info.pid == app.processIdentifier else { continue }
             return .window(info)
@@ -43,9 +60,7 @@ enum Windows {
 
     /// Every ordinary on-screen window of other apps, front to back.
     static func all() -> [WindowInfo] {
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-            as? [[String: Any]] ?? []
-        return list.compactMap(parse).filter { $0.pid != ownPID }
+        return onScreen().compactMap(parse).filter { $0.pid != ownPID }
     }
 
     /// Fresh information for one window, or nil once it has closed or left the screen.

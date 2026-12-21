@@ -7,6 +7,8 @@ description: Control Upstager, the macOS menu-bar app that mirrors only allowed 
 
 Upstager gives a video call a **stage**: a virtual display named "Upstager Stage" that the presenter shares instead of their screen. Only windows they allow appear on it. At other times viewers see a card: **Starting** before anything is live, **Hidden** while the stage is covered.
 
+Launching Upstager leaves the stage off. An explicit `stage true` or `show` starts it. Sleep, monitor connections or disconnections, and detection of another app’s window on the stage turn it off. Check `status` before resuming. Use `stage false` when finished sharing.
+
 ## Tools
 
 Use the `upstager` MCP tools if they're available. Otherwise use the command line: `upstager <command>`. If that isn't on the PATH, use `npx -y upstager <command>` or `/Applications/Upstager.app/Contents/MacOS/Upstager <command>`. Every command prints JSON, and the tool starts the app if it isn't running.

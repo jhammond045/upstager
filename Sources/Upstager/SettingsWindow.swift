@@ -376,7 +376,7 @@ final class GeneralPane: SettingsPane {
     }
 
     override func reload() {
-        let on = app.stageOn || app.stageRebuild != nil
+        let on = app.stageOn
         stageSwitch.state = on ? .on : .off
         stageState.stringValue = app.stateLine(app.mode)
         login.state = (app.settingValue("general.launchAtLogin") as? Bool) == true ? .on : .off
