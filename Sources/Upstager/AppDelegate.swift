@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let toast = Toast()
     var hotKeys: HotKeys?
     var setupWindow: SetupWindow?
+    var feedbackWindow: NSWindow?
 
     var statusItem: NSStatusItem!
     var stageDisplay: StageDisplay?
@@ -1012,6 +1013,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(stageSizeMenu())
         menu.addItem(stageSettingsMenu())
         menu.addItem(item("How to Share…", #selector(openSetup)))
+        menu.addItem(item("Send Feedback…", #selector(openFeedback), symbol: "bubble.left"))
+        menu.addItem(item("Report an Issue…", #selector(reportIssue), symbol: "arrow.up.right.square"))
         let settingsItem = item("Settings…", #selector(showSettings), action: .settings)
         if settingsItem.keyEquivalent.isEmpty { settingsItem.keyEquivalent = ","; settingsItem.keyEquivalentModifierMask = .command }
         menu.addItem(settingsItem)

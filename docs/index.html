@@ -42,12 +42,21 @@ b{color:#b5102d;margin-right:8px}
 kbd,code{font-size:.9em;background:#f2e8de;padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
 details{border-top:1px solid #dcbfc0;padding:17px 0}
 summary{cursor:pointer;font-weight:600}
+#feedback{background:#f8ede4;border-radius:20px;padding:clamp(20px,4vw,44px)}
+#feedback h2{margin-bottom:16px}
+#feedback label{display:block;font-weight:600;margin:16px 0 5px}
+#feedback :is(select,input,textarea){width:100%;font:inherit;color:inherit;padding:10px 12px;border-radius:9px;background:#fffaf2;border:1px solid #ac8a8a}
+#feedback textarea{resize:vertical;min-height:120px}
+#feedback .actions{justify-content:start;margin-top:16px}
+#feedback button[type=button]{background:transparent;border-color:#ac8a8a}
+#feedback button[type=button]:hover{background:#f1dcce}
+#notice{margin:8px 0;color:#61424a}
 footer{padding:22px 0 48px;border-top:1px solid #dcbfc0}
 @media(max-width:650px){ol{grid-template-columns:1fr;gap:22px}header,nav{gap:12px}nav{font-size:14px}.brand{font-size:20px}.brand img{width:32px;height:32px}figcaption{font-size:13px}section{margin:48px auto}button{padding:7px 11px}.hero p{max-width:390px}}
 </style>
 </head>
 <body>
-<header><a class="brand" href="./"><img src="images/icon.png" width="44" height="44" alt="">Upstager</a><nav><a href="#setup">Setup</a><a href="https://github.com/jhammond045/upstager">GitHub ↗</a></nav></header>
+<header><a class="brand" href="./"><img src="images/icon.png" width="44" height="44" alt="">Upstager</a><nav><a href="#feedback">Feedback</a><a href="#setup">Setup</a><a href="https://github.com/jhammond045/upstager">GitHub ↗</a></nav></header>
 <main>
 <div class="hero">
 <h1>Share your demo.<br><em>Keep messages private.</em></h1>
@@ -61,7 +70,7 @@ footer{padding:22px 0 48px;border-top:1px solid #dcbfc0}
 </figure>
 <section id="setup">
 <h2>From menu bar to meeting</h2>
-<p>Download the DMG from the <a href="https://github.com/jhammond045/upstager/releases/latest">latest release</a> and drag Upstager into Applications. Or use Homebrew</p>
+<p>Download the DMG from the <a href="https://github.com/jhammond045/upstager/releases/latest">latest release</a> and drag Upstager into Applications. Or use Homebrew.</p>
 <code>brew install --cask jhammond045/tap/upstager</code>
 <p>The app isn’t notarized by Apple. If macOS blocks the first launch, follow the <a href="https://github.com/jhammond045/upstager#install">first-launch instructions</a>.</p>
 <ol>
@@ -76,8 +85,26 @@ footer{padding:22px 0 48px;border-top:1px solid #dcbfc0}
 <details><summary>What happens when I unplug a monitor?</summary><p>Sleep and connecting or disconnecting a monitor turn the stage off. Turn it back on and select it again in your meeting to resume.</p></details>
 <details><summary>Can I use a Stream Deck or scripts?</summary><p>Yes. The <a href="https://github.com/jhammond045/upstager/blob/main/docs/AUTOMATION.md">automation guide</a> covers URL commands, the CLI and MCP.</p></details>
 </section>
+<section id="feedback">
+<h2>Send feedback</h2>
+<p>What worked well? What got in the way?</p>
+<form id="draft" autocomplete="off" hidden>
+<label for="destination">Destination</label>
+<select id="destination"><option value="local">Local draft</option><option value="github">Public GitHub issue</option></select>
+<p id="notice" aria-live="polite"></p>
+<label for="subject">Subject</label>
+<input id="subject" required maxlength="120" autocomplete="off">
+<label for="message">Message</label>
+<textarea id="message" required rows="5"></textarea>
+<div class="actions">
+<button class="cta" type="submit" hidden>Review on GitHub</button>
+<button type="button" id="copy">Copy feedback</button>
+<span role="status" id="result"></span>
+</div>
+</form>
+</section>
 </main>
-<footer><span>Upstager · MIT license</span><a href="https://github.com/jhammond045/upstager/issues">Report an issue ↗</a></footer>
+<footer><span>Upstager · MIT license</span><a href="https://github.com/jhammond045/upstager/issues/new">Report an Issue ↗</a></footer>
 <script>
 const frame=document.querySelector('#frame'), play=document.querySelector('#play')
 const labels=['The presenter and audience see a slide.',frame.alt,'The audience follows the presenter into the trail planner.','Both views return to the slide.']
@@ -97,5 +124,48 @@ document.addEventListener('visibilitychange',show)
 document.querySelector('#controls').hidden=false
 if(running)step=0
 show()
+</script>
+<script>
+const form=document.querySelector('#draft')
+const destination=form.querySelector('#destination')
+const subject=form.querySelector('#subject')
+const message=form.querySelector('#message')
+const result=form.querySelector('#result')
+const isPublic=()=>destination.value==='github'
+function updateDestination(){
+ form.querySelector('#notice').textContent=isPublic()
+  ? 'Anyone can read a published issue. Remove private information before opening GitHub.'
+  : 'Your draft stays in this tab. Copy it before leaving. Private delivery is unavailable.'
+ form.querySelector('[type=submit]').hidden=!isPublic()
+ result.textContent=''
+}
+destination.onchange=updateDestination
+form.onsubmit=event=>{
+ event.preventDefault()
+ if(!isPublic())return
+ for(const field of [subject,message]){
+  if(!field.value.trim()){
+   field.focus()
+   result.textContent='Please enter a subject and message.'
+   return
+  }
+ }
+ const title=subject.value.trim()
+ const body=encodeURIComponent(message.value.trim())
+ const url='https://github.com/jhammond045/upstager/issues/new?title='+encodeURIComponent(title)
+ window.open(url+'&body='+body,'_blank','noopener,noreferrer')
+ result.textContent='If the draft didn’t open, copy your feedback.'
+}
+form.querySelector('#copy').onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText(subject.value+'\n\n'+message.value)
+  result.textContent='Feedback copied.'
+ }catch{
+  result.textContent='Select the text and copy it manually.'
+ }
+}
+destination.value='local'
+updateDestination()
+form.hidden=false
 </script>
 </body></html>

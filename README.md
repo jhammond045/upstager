@@ -21,7 +21,7 @@ You're presenting slides and the link to your demo is in a private message. Shar
 
 By default, Upstager also covers the stage during secure password entry and when you lock your Mac. Display sleep turns the stage off.
 
-[**Download Upstager for Mac**](https://github.com/jhammond045/upstager/releases/latest) · [Install instructions](#install) · [Privacy and safety](#privacy-and-safety)
+[**Download Upstager for Mac**](https://github.com/jhammond045/upstager/releases/latest) · [Install instructions](#install) · [Privacy and safety](#privacy-and-safety) · [Send feedback](https://jhammond045.github.io/upstager/#feedback) · [Report an issue](https://github.com/jhammond045/upstager/issues/new)
 
 ## What you can do during a call
 
