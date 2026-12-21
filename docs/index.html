@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upstager — Share selected windows on Mac</title>
+<meta name="description" content="Switch from slides to a live demo while keeping private messages off screen. A free, open-source Mac menu bar app for Zoom, Google Meet and Teams.">
+<link rel="icon" href="images/icon.png">
+<link rel="canonical" href="https://jhammond045.github.io/upstager/">
+<meta property="og:image" content="https://jhammond045.github.io/upstager/demo/1.png">
+<meta property="og:title" content="Upstager — Share selected windows on Mac">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fffaf2;color:#390f1d;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main,header,footer{width:min(1080px,92%);margin:auto}
+header,footer,.brand,nav,.actions,figcaption{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header,footer,figcaption{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid #eaded1}
+.brand{gap:9px;font-size:23px;font-weight:750;letter-spacing:-1px}
+a{color:inherit;text-underline-offset:4px}
+nav a,.cta,.brand{text-decoration:none}
+nav,footer,figcaption{font-size:15px}
+.hero{text-align:center;padding:clamp(35px,5vw,68px) 0 38px}
+h1,h2{font:normal clamp(43px,7vw,88px)/1.02 Georgia,serif;letter-spacing:-.055em;margin:0}
+em{color:#b5102d}
+.hero p{max-width:650px;margin:20px auto 25px;color:#61424a;font-size:clamp(17px,2vw,21px);text-wrap:balance}
+.actions{justify-content:center;gap:16px}
+.cta{background:#ad102b;color:white;padding:14px 25px;border-radius:28px;font-weight:650}
+.cta:hover{background:#820d21}
+small{display:block;font-size:14px;color:#755761;margin-top:12px}
+figure{margin:auto;max-width:970px;background:#330d1b;color:#fff4de;border-radius:22px;overflow:hidden;box-shadow:0 20px 45px #5d19251b}
+figure img{width:100%;display:block}
+figcaption{padding:0 3% 18px;gap:8px}
+button{font:inherit;background:#572537;color:inherit;border:1px solid #986477;border-radius:22px;padding:8px 15px;cursor:pointer}
+button:hover{background:#78394d}
+section{margin:76px auto;max-width:970px}
+h2{font-size:clamp(34px,5vw,54px);margin-bottom:30px}
+ol{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;list-style:none;padding:0}
+li{border-top:1px solid #dcbfc0;padding-top:18px}
+strong{display:block;margin-bottom:8px;font-size:20px}
+b{color:#b5102d;margin-right:8px}
+kbd,code{font-size:.9em;background:#f2e8de;padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+details{border-top:1px solid #dcbfc0;padding:17px 0}
+summary{cursor:pointer;font-weight:600}
+footer{padding:22px 0 48px;border-top:1px solid #dcbfc0}
+@media(max-width:650px){ol{grid-template-columns:1fr;gap:22px}header,nav{gap:12px}nav{font-size:14px}.brand{font-size:20px}.brand img{width:32px;height:32px}figcaption{font-size:13px}section{margin:48px auto}button{padding:7px 11px}.hero p{max-width:390px}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./"><img src="images/icon.png" width="44" height="44" alt="">Upstager</a><nav><a href="#setup">Setup</a><a href="https://github.com/jhammond045/upstager">GitHub ↗</a></nav></header>
+<main>
+<div class="hero">
+<h1>Share your demo.<br><em>Keep messages private.</em></h1>
+<p>Switch between slides and a live demo in one screen share. When you check a message, your audience stays on the last frame you shared.</p>
+<div class="actions"><a class="cta" href="https://github.com/jhammond045/upstager/releases/latest">Download for Mac ↓</a><a href="#setup">Install with Homebrew</a></div>
+<small>Free and open source · macOS 14+ · Apple silicon and Intel</small>
+</div>
+<figure>
+<img id="frame" src="demo/1.png" width="1200" style="height:auto" alt="The presenter checks a message while the audience sees the slide.">
+<figcaption><span>Illustrated demo · 15 seconds</span><span id="controls" hidden><button id="play">Play</button> <button id="next">Next →</button></span><noscript><a href="demo/upstager.gif">Play GIF</a></noscript></figcaption>
+</figure>
+<section id="setup">
+<h2>From menu bar to meeting</h2>
+<p>Download the DMG from the <a href="https://github.com/jhammond045/upstager/releases/latest">latest release</a> and drag Upstager into Applications. Or use Homebrew</p>
+<code>brew install --cask jhammond045/tap/upstager</code>
+<p>The app isn’t notarized by Apple. If macOS blocks the first launch, follow the <a href="https://github.com/jhammond045/upstager#install">first-launch instructions</a>.</p>
+<ol>
+<li><strong><b>01</b>Turn the stage on</strong>Grant Screen Recording permission, reopen Upstager and choose Turn Stage On in the menu bar.</li>
+<li><strong><b>02</b>Pick your windows</strong>Focus a window and press <kbd>⌃⌥⌘W</kbd> to allow it. Repeat for your other windows. Check the preview.</li>
+<li><strong><b>03</b>Share the stage</strong>In Zoom, Google Meet or Teams, share the display named Upstager Stage. Turn the stage off when you finish.</li>
+</ol>
+</section>
+<section>
+<h2>Before you go live</h2>
+<details><summary>What stays private?</summary><p>By default, only allowed windows go live. Everything inside an allowed window can appear, including a new tab in the same browser window. Keep private tabs in a separate window. Use Hide Stage for a break.</p></details>
+<details><summary>What happens when I unplug a monitor?</summary><p>Sleep and connecting or disconnecting a monitor turn the stage off. Turn it back on and select it again in your meeting to resume.</p></details>
+<details><summary>Can I use a Stream Deck or scripts?</summary><p>Yes. The <a href="https://github.com/jhammond045/upstager/blob/main/docs/AUTOMATION.md">automation guide</a> covers URL commands, the CLI and MCP.</p></details>
+</section>
+</main>
+<footer><span>Upstager · MIT license</span><a href="https://github.com/jhammond045/upstager/issues">Report an issue ↗</a></footer>
+<script>
+const frame=document.querySelector('#frame'), play=document.querySelector('#play')
+const labels=['The presenter and audience see a slide.',frame.alt,'The audience follows the presenter into the trail planner.','Both views return to the slide.']
+const delays=[3000,4700,4100,3200]
+let step=1, timer, running=!matchMedia('(prefers-reduced-motion: reduce)').matches
+function show(){
+ clearTimeout(timer)
+ frame.src='demo/'+step+'.png'
+ frame.alt=labels[step]
+ play.textContent=running?'Pause':'Play'
+ if(running&&!document.hidden)timer=setTimeout(advance,delays[step])
+}
+function advance(){step=(step+1)%4;show()}
+play.onclick=()=>{running=!running;show()}
+document.querySelector('#next').onclick=()=>{running=false;advance()}
+document.addEventListener('visibilitychange',show)
+document.querySelector('#controls').hidden=false
+if(running)step=0
+show()
+</script>
+</body></html>

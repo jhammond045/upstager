@@ -35,6 +35,10 @@ By default, Upstager also covers the stage during secure password entry and when
   <img src="docs/images/look-example.png" width="600" alt="Sample stage with a window framed by a blue gradient and a soft shadow">
 </p>
 
+[![Illustrated demo of an allowed slide staying visible while the presenter checks a private message](docs/demo/upstager.gif)](https://jhammond045.github.io/upstager/)
+
+[Watch with playback controls](https://jhammond045.github.io/upstager/)
+
 ## How it works
 
 1. **Choose your windows.** Choose **Turn Stage On** in the Upstager menu. Focus your slides and press <kbd>⌃⌥⌘W</kbd> (Control–Option–Command–W). Do the same for your demo window. Both stay where they are on your Mac.
